@@ -29,6 +29,10 @@ Most Wi-Fi planning tools show you coverage. WifiClientSimulator also shows what
 - **It is a simulation.** Attenuation, roaming times and some other values are assumptions and have not been calibrated with measurements. Use it to learn and to compare designs, not to replace a site survey.
 - **Feedback is welcome.** Found a problem or have an idea? [Open an issue](https://github.com/hupstephan/WifiClientSimulator/issues).
 
+## Support this project
+
+WifiClientSimulator is free. If it helps you, you can [☕ buy me a coffee on Ko-fi](https://ko-fi.com/stephanhup). It helps me to keep improving it and sharing what I know.
+
 ## How to use it
 
 1. **Project**: upload a floor plan (PNG, JPG or PDF). Add more floors under **Building**.
