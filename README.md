@@ -1,5 +1,8 @@
 # WifiClientSimulator
 
+> [!WARNING]
+> **This is a test version.** It is still being improved, so you may run into mistakes and things can change. I hope to release the final version around the end of January 2027.
+
 **See how your Wi-Fi feels to the people using it, before you hang a single access point.**
 
 ### [▶ Open the simulator](https://hupstephan.github.io/WifiClientSimulator/)
@@ -24,7 +27,7 @@ Most Wi-Fi planning tools show you coverage. WifiClientSimulator also shows what
 
 - **Your floor plans stay with you.** Everything runs in your browser and your project is not uploaded anywhere. Fonts and the PDF reader are loaded from public servers.
 - **It is a simulation.** Attenuation, roaming times and some other values are assumptions and have not been calibrated with measurements. Use it to learn and to compare designs, not to replace a site survey.
-- **Status:** 0.18, an early version. Found a problem or have an idea? [Open an issue](https://github.com/hupstephan/WifiClientSimulator/issues).
+- **Feedback is welcome.** Found a problem or have an idea? [Open an issue](https://github.com/hupstephan/WifiClientSimulator/issues).
 
 ## How to use it
 
