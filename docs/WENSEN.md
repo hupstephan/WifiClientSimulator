@@ -1,0 +1,87 @@
+# Wensenlijst en controle
+
+Alles wat de gebruiker heeft gevraagd, in eigen woorden samengevat. Een aparte controleur loopt deze lijst na als de gebruiker daarom vraagt.
+
+## Basis
+1. Plattegronden inladen; de knop heet "Plattegrond uploaden".
+2. Gegevens van een access point invullen.
+3. Virtuele mensen neerzetten die Teams gebruiken, mailen, webbrowsen of bellen, en die rondlopen.
+4. Zien of fast roaming goed werkt en wat de responstijden zijn.
+5. Opensource te delen, met uitleg over het gebruik.
+6. Meerdere verdiepingen, elk met een eigen plattegrond.
+6a. Eigen kopje "Gebouw" met alle verdiepingen.
+6b. Schaal instellen is verplicht na het uploaden van een nieuwe verdieping of plattegrond.
+
+## Muren en deuren
+7. Een deur gaat open als iemand erdoorheen loopt.
+8. Automatisch muren herkennen: buitenmuur, binnenmuur, glas, deur. Demping daarna zelf bij te werken.
+8b. Deuren worden goed herkend (draaiboog, dubbele deur, doorlopende muurlijn). Muren die hetzelfde getekend zijn krijgen dezelfde invulling.
+8c. Met Ctrl+klik meerdere muren kiezen en ze in één keer op een ander materiaal zetten, zoals glas.
+8a. Een gebied aangeven waar de wifi goed moet zijn, zelf getekend of automatisch geselecteerd, met een gevoeligheidsschuif van 1 tot 10 in stappen van 0,5. De muurherkenning heeft dezelfde schaal.
+
+## Mensen
+9. Aantal mensen instellen, vast of lopend, en mensen op de plattegrond vastzetten.
+10. Mensen zijn kleine puntjes. Groen als ze hun waarden halen, oranje en rood boven instelbare grenzen: standaard groen onder 150 ms en tot 1% verlies, oranje daarboven (ook bij 250 ms), rood boven 500 ms of 5%.
+11. Een persoon kan een mobiel met achtergronddata én een laptop hebben.
+12. Aantallen per combinatie: laptop, tablet, smartphone en combinaties.
+13. Klik op een puntje toont de naam.
+14. Iedereen heeft een willekeurige voor- en achternaam die daarna gelijk blijft.
+15. Bellen op -73 dBm mag geen 10,0 opleveren.
+16. Instellen onder welke waarde x een apparaat een nieuw AP zoekt; het nieuwe AP moet beter zijn dan x.
+16a. Mensen lopen niet buiten het wifigebied en niet door een uitgezonderd gebied.
+
+## Access points
+17a. Per AP aangeven of het 802.11r, k en v ondersteunt.
+17b. Wi-Fi-generatie kiezen: Wi-Fi 4, 5, 6, 6E of 7, met alleen de opties die daarbij horen.
+17. Per AP het aantal radio's/streams voor MIMO instellen.
+18. Kanalenplan maken.
+19. Guard interval van 800 naar 400 ns en het effect zien.
+20. Vergelijken: 1 AP met 8 streams tegenover 2 AP's met 4.
+21. OFDM en OFDMA: verschil in airtime en pakketverlies zien.
+22. AP's automatisch plaatsen op EIRP; alleen rondom stralende plafond-AP's. Dekking: -67 dBm bellen, -70 snelle data, -75 trage data.
+23. Laagste datasnelheid per AP én vooraf bij automatisch plaatsen.
+24. Specifieke kanalen wel of niet toestaan; inrichting zoals bij Extreme.
+
+24a. Het kanaalnummer staat zonder "k" in een klein blokje naast het AP: 2,4 GHz boven, dan 5 GHz, dan 6 GHz. In de kaartweergave uit te zetten, zodat je alleen het AP ziet.
+
+## Inzicht
+24b. Klik met Selecteren op één AP: de kaart toont alleen de dekking van dat AP.
+26a. Volg je een persoon, dan krijgt het verbonden AP een dun wit lijntje van 2 punten. Het icoontje zelf blijft hetzelfde donkerblauwe vierkant.
+25. Airtime utilisation zien.
+26. Klik op een persoon toont hoe goed of slecht de verbinding is.
+26b. Klik op een client: bovenin staan zijn cijfers. Responstijd, pakketverlies, kwaliteit, airtime, signaal, noise floor, SNR en datasnelheid, elk met nu, gemiddeld en het uiterste. Roams met laatste, kortste en langste.
+26d. Klik op een cijfer in de bovenste balk (bijvoorbeeld de slechtste data rate): je gaat naar de client die dat meemaakte én naar dat punt op de tijdlijn. Werkt in het overzicht en bij één client.
+26e. Boven -85 dBm blijft een client altijd verbonden; hij wordt trager (tot ongeveer 500 ms), maar valt niet weg.
+26f. Antenneverschil per soort apparaat instelbaar: laptop 0, tablet -2, telefoon -7 dB. De kaart toont wat het gekozen apparaat hoort (Seen by).
+26g. Kaart zoals bij Ekahau: kies wat je ziet (signaalsterkte, SNR, datasnelheid, throughput, kanaalgebruik, kanaaloverlap, aantal AP's), en los daarvan 2,4, 5 of 6 GHz.
+26j. Channel use kleurt per kanaal het gebied rond elk AP: het AP en kanaal waar een client op die plek vermoedelijk mee verbindt. Kleuren komen automatisch, te beginnen met geel. De bezette zendtijd heet Airtime use.
+26h. Menu Show met vinkjes: heatmap, clients, verbindingslijnen, AP's, AP-namen, kanalen naast het AP, muren, gebieden en plattegrond. Staan de AP's uit, dan gaan AP-namen en kanalen ook uit en worden ze grijs; hetzelfde geldt voor verbindingslijnen als de clients uit staan.
+26i. Grijs onder een waarde stel je in met een schuifje bij de legenda, per kaartlaag.
+26c. Is er niemand gekozen, dan toont de bovenste balk hoe het met iedereen gaat, met de client bij wie het knelt om op te klikken (voorstel). "Connections" telt alle clients met een goede verbinding, niet alleen gesprekken.
+27. Terugscrollen in de tijd: waar iemand liep en waar de dips zaten.
+28. Totaalbeeld met de top 10 slechtste clients; klikken toont waarom.
+29. Kleuren van de signaalsterkte zoals bij Ekahau.
+30. Advies: dit zagen we, probeer dit aan te passen en test opnieuw.
+
+30a. Rond een roam is de verbinding slecht vóór het overstappen, niet erna. Zijn alle waarden goed (802.11r, goed signaal), dan loopt de roam zonder merkbaar probleem door.
+
+## Algemeen
+30b. Het rechterblok is het planningsblok om in te richten. Het hoofdblok is het overzicht. Boven de kaart: Selecteren (een handje met wijzende vinger) en een keuzemenu met muren, deuren, AP's, personen, gebieden, schaal, trap/lift en uitlijnen.
+30c. Bij het verschuiven van een gevoeligheid of klikken op een knop blijft het paneel op dezelfde hoogte staan.
+30d. Pauze en afspelen zijn icoontjes (twee streepjes en een pijl); herstarten is een rond pijltje en zet de simulatie meteen op pauze. Ook bij het laden van de pagina staat hij op pauze.
+31. Projecten uit oudere versies blijven werken. Geen fouten in de browser. Bruikbaar op smal scherm.
+32. Teksten zijn Nederlands en kloppen met wat het programma doet.
+
+## Toegevoegd op 24-12-2026
+33. Clients blijven in het getekende gebied, ook wie stilzit. Per gebied vul je minimale waarden in waaraan de clients moeten voldoen; niet meer op de personen zelf.
+33a. Met Selecteren ergens in een gebied klikken opent rechts de waarden van dat gebied.
+33b. Bij de eisen van een gebied staan groen en oranje. Rood is alles voorbij oranje en heeft geen eigen kolom.
+33c. Een client die de eisen niet haalt, blijft gewoon verbonden. De verbinding valt alleen weg als er geen bruikbaar signaal meer is, zo levensecht mogelijk. Op de kaart zijn beide rood, dus geen zwart puntje met kruisje; klikken laat zien of er echt geen verbinding is.
+34a. Standaard 1 client. Wi-Fi 4, 5, 6, 6E of 7, geen "gemengd" en geen keuze voor soort laptop. Knoppen: Auto-add altijd, Place on the map alleen bij 1 client, As a group in one spot alleen bij 2 of meer. Geen knop is gemarkeerd.
+34. Clients toevoegen met een knop (nu Auto-add): aantal, apparaten en beweging kiezen, toevoegen, herhalen. Bij handmatig plaatsen blijven de instellingen bewaard en kun je doorklikken op de kaart.
+35. Per apparaat of per soort apparaat kiezen: Wi-Fi 4, 5, 6, 6E of 7.
+36. AP-profielen: nieuwe AP's krijgen het gekozen profiel, en een wijziging in het profiel past alle AP's met dat profiel aan. Functies zoals 802.11r/k/v en PSC staan in het profiel, passend bij de generatie.
+36a. Meerdere eigen AP-profielen: nieuw maken per Wi-Fi-versie (bijvoorbeeld Wi-Fi 6), kopiëren en op alle AP's toepassen. Per AP is een ander profiel te kiezen, of een eigen profiel te maken met bijvoorbeeld 8x8 of een extra radio. Zo'n AP houdt zijn profiel als je een profiel op de rest toepast.
+36b. Eigen tabblad Devices voor alles per soort apparaat: antenneverschil, wanneer het een nieuw AP zoekt en de Wi-Fi-versie. AP's, muren/gebied en netwerk hebben subtabbladen, zodat alles op een logische plek staat.
+37. De interface is Engels.
+38. Boven de kaart: handje (selecteren), plusje (muren, deuren, AP's, clients, trap/lift) en tandwiel (schaal, gebied, uitsluiten, uitlijnen). Bij Clients opent rechts het paneel om ze in te stellen.

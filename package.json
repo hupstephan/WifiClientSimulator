@@ -1,0 +1,9 @@
+{
+  "name": "wificlientsimulator",
+  "version": "0.18.2",
+  "description": "Wi-Fi simulator in the browser: floor plans, access points, walking clients and roaming",
+  "license": "MIT",
+  "private": true,
+  "scripts": { "test": "node --test", "start": "npx --yes serve ." },
+  "engines": { "node": ">=20" }
+}
