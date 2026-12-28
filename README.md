@@ -1,18 +1,32 @@
 # WifiClientSimulator
 
-A Wi-Fi simulator in the browser. Load a floor plan, place access points and let virtual people walk around while they call, meet, email or browse. You see live what that does to signal, roaming, response time and call quality.
+**See how your Wi-Fi feels to the people using it, before you hang a single access point.**
 
-**Status:** 0.18, a first working version. Meant for learning and comparing scenarios, not as a replacement for a site survey.
+### [▶ Open the simulator](https://hupstephan.github.io/WifiClientSimulator/)
 
-## Start
+Free, nothing to install, no account needed.
 
-Open `index.html` in a browser. There is nothing to install or build. The tests need Node 20 or newer:
+[![WifiClientSimulator with a heat map, access points and moving clients](docs/screenshot.png)](https://hupstephan.github.io/WifiClientSimulator/)
 
-```
-npm test
-```
+Most Wi-Fi planning tools show you coverage. WifiClientSimulator also shows what happens to the clients: people walk through your floor plan while they call, meet, email or browse, and you see live how they roam, how long that takes and where the connection dips.
 
-## Use
+## What you can do
+
+- **Load your own floor plan** (PNG, JPG or PDF), with several floors, and let the simulator recognize the walls
+- **Place access points** yourself or automatically, with profiles for Wi-Fi 4, 5, 6, 6E and 7
+- **Add clients** such as laptops, tablets and smartphones that walk around or stay put
+- **Watch roaming live**, with or without 802.11r, k and v
+- **View heat maps** for signal, SNR, data rate, throughput, channel use, airtime and channel overlap
+- **Go back in time** to see who had a bad moment, where and why
+- **Get advice**, test a change and compare the results
+
+## Good to know
+
+- **Your floor plans stay with you.** Everything runs in your browser and your project is not uploaded anywhere. Fonts and the PDF reader are loaded from public servers.
+- **It is a simulation.** Attenuation, roaming times and some other values are assumptions and have not been calibrated with measurements. Use it to learn and to compare designs, not to replace a site survey.
+- **Status:** 0.18, an early version. Found a problem or have an idea? [Open an issue](https://github.com/hupstephan/WifiClientSimulator/issues).
+
+## How to use it
 
 1. **Project**: upload a floor plan (PNG, JPG or PDF). Add more floors under **Building**.
 2. **Scale** (gear above the map): click two points and enter the real distance. Required after every upload.
@@ -23,6 +37,14 @@ npm test
 7. **Timeline**: drag back in time to inspect dips.
 8. **Advice**: read what went wrong, test a change and adopt it.
 9. **Compare**: guard interval, OFDM and OFDMA, 4x4 and 8x8, an extra AP, 802.11r/k/v and more.
+
+## Run it yourself
+
+Download this repository and open `index.html` in a browser. There is nothing to build. The tests need Node 20 or newer:
+
+```
+npm test
+```
 
 ## Structure
 
@@ -51,4 +73,6 @@ Code comments, tests and the files in `docs/` are still in Dutch.
 
 If you change the model, add a test and name the source of the number in `docs/MODEL.md`. Do not submit confidential floor plans as examples.
 
-License: MIT.
+## License
+
+[MIT](LICENSE): free to use, change and share.
