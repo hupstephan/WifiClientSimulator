@@ -64,6 +64,8 @@ npm test
 | `src/plan.js` | Coverage, AP profiles, channel plan and automatic placement |
 | `src/advice.js` | Observations and testable suggestions |
 | `src/detect.js` | Recognizes walls, glass and doors in an image |
+| `src/i18n.js` | Language choice: English, Spanish, Dutch, German and French |
+| `src/lang.js` | All translations; add or correct a line here |
 | `src/sample.js` | Sample office, generic AP models and defaults |
 | `src/templates.js` | The home, office building and school templates |
 | `src/app.js` | Map, editing and panels |

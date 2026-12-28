@@ -92,6 +92,29 @@ Alles wat de gebruiker heeft gevraagd, in eigen woorden samengevat. Een aparte c
 35i. Werk je in een template, dan staat dat rechts in de werkbalk boven de kaart, met de naam van het gebouw.
 35j. Uitleg in het planningsblok staat achter een i-icoontje bij het kopje; bij aanwijzen, focus of tikken verschijnt de tekst. Feiten en meldingen blijven zichtbaar.
 35k. Ctrl+klik kiest meerdere AP's (of clients of muren). Rechts staan ze bij elkaar en zijn ze samen aan te passen: profiel, hoogte, radio's, vermogen, breedte, MIMO en laagste snelheid. De kaart toont hun dekking samen.
+35l. Wie een gebied of muur tekent of laat herkennen, ziet die laag vanzelf aangaan onder Show. Hij blijft aan tot je hem zelf uitzet. Dat geldt ook voor AP's en clients.
+35m. Herkenning werkt ook op lichte, grijze tekeningen. Deuren worden herkend aan de draaiboog. Muren die even dik getekend zijn, krijgen hetzelfde materiaal.
+35n. Deuren plaatsen: plusje, Doors, klik op een muur of een opening. Standaard 1 meter, breedte boven de kaart en achteraf bij de gekozen deur aan te passen.
+35o. Na het uploaden van een plattegrond (gebouw of verdieping) zijn schaal én gebied verplicht. De app stelt het gebied zelf voor; je bevestigt het of tekent het zelf. Pas daarna kun je verder.
+35p. Rechtsboven, naast Templates, staat een koffieknop naar Ko-fi in de blauwe kleur van Ko-fi. Op een smal scherm alleen het kopje.
+35q. Automatisch geplaatste AP's hangen nooit tegen een muur: midden in de kamer of minstens 1 meter eraf (smalle ruimte: in het midden, minstens een halve meter). Het hele gebied telt mee, ook kamers waar geen deur getekend is, en de dekking gaat voor 100%.
+35r. De ophanghoogte van een AP telt echt mee, tot 30 meter. Voorheen werd die stilletjes afgekapt op de verdiepingshoogte. Alleen als er een verdieping boven ligt, is die de grens; dat staat er dan bij. Automatisch plaatsen heeft een eigen veld voor de hoogte.
+35s. Een nieuw profiel (nieuw, kopie, voor één AP of voor meer AP's tegelijk) vraagt eerst om een naam. Zonder naam, of met een naam die al bestaat, gebeurt er niets.
+35t. Map, Overview, Advice, Airtime, Compare en Templates staan onder de meters, boven de rij met selecteren, plus, tandwiel en Planning. Bovenaan staan alleen naam, terug, afspelen, klok, herstarten en de uitgeschreven knop Buy me a coffee.
+35u. Roaming, WMM, laagste datasnelheid, bereik en muren zijn gecontroleerd met bronnen van internet; zie MODEL.md.
+35v. Klik je op een AP, dan zijn alleen de clients van dat AP gekleurd. De andere zijn grijs.
+35w. Startscherm: het kantoor in grijs met een blauwe balk eronder: eigen plattegrond uploaden, een template kiezen, de rondleiding volgen of verder met je eigen project.
+35x. Rondleiding: kies een template en loop alle stappen door met een uitgelicht vak en een kaartje. Met het kruisje kies je: hier verder, opnieuw met een eigen plattegrond, terug naar je eigen project of terug naar de rondleiding. Tijdens de rondleiding blijft je eigen project bewaard.
+35y. Klik je op een AP, dan toont de tijdlijn onderin hoe dat AP zich gedroeg: zendtijd per radio, data, clients met komst en vertrek, en de responstijd van zijn clients. Met Less maak je hem klein.
+35z. Het vorige eigen project blijft in de browser bewaard als je een template, bestand of plattegrond laadt. Via het startscherm haal je het terug, ook na herladen.
+35za. Export (naast Compare) bewaart alles in één bestand: gebouw, gebieden, AP's, clients, instellingen en weergave, zonder de gegevens van de lopende simulatie. Op het startscherm open je het met "Upload your project".
+35zb. Startscherm: Upload floor plan, Upload your project, Choose a template, Follow the tutorial. Het laatste project uit de browser staat in het menu Templates.
+35zc. De rondleiding begint met een leeg vel en vult stap voor stap een kleine bar met pooltafels in. De pooltafels zijn uitgesloten, want daar loopt niemand doorheen.
+35zd. In de rondleiding doet de gebruiker elke stap zelf. Het programma controleert het; is het niet goed, dan kan hij het opnieuw proberen of het programma het laten doen. Alleen wat bij de stap hoort is klikbaar.
+35ze. De hele website is er in het Engels (standaard), Spaans, Nederlands, Duits en Frans. De keuze staat bovenaan en wordt onthouden.
+35zf. Een AP aanklikken laat de tijdlijn onderin klein; met een pijltje vouw je hem zelf uit. De tutorial zegt 'klik op een AP'.
+35zg. Automatisch plaatsen verdeelt de AP's gelijkmatig, midden in open ruimtes en in een rechte rij, zoals in het voorbeeld van de bar.
+35zh. Gaat een deur open, dan verandert de heatmap mee: achter de deur komt het signaal verder.
 36a. Meerdere eigen AP-profielen: nieuw maken per Wi-Fi-versie (bijvoorbeeld Wi-Fi 6), kopiëren en op alle AP's toepassen. Per AP is een ander profiel te kiezen, of een eigen profiel te maken met bijvoorbeeld 8x8 of een extra radio. Zo'n AP houdt zijn profiel als je een profiel op de rest toepast.
 36b. Eigen tabblad Devices voor alles per soort apparaat: antenneverschil, wanneer het een nieuw AP zoekt en de Wi-Fi-versie. AP's, muren/gebied en netwerk hebben subtabbladen, zodat alles op een logische plek staat.
 37. De interface is Engels.

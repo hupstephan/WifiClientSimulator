@@ -10,11 +10,23 @@ function threshold(lum) { // Otsu, begrensd zodat lichte vullingen niet meetelle
 }
 /** Grens donker/licht bij gevoeligheid 1..10; 5,5 is de automatisch bepaalde grens, 10 pakt bijna elk grijs mee. */
 const limitAt = (lum, v) => { const b = threshold(lum); return v <= 5.5 ? 55 + (b - 55) * (v - 1) / 4.5 : b + (246 - b) * (v - 5.5) / 4.5; };
+/** Kleur van het papier: de meest voorkomende tint in de lichte helft. */
+function paper(lum) { const h = new Float64Array(256); for (const v of lum) h[v]++; let n = 0, m = 0; while (m < 255 && n < lum.length / 2) n += h[m++]; let b = m, best = 0; for (let i = Math.max(60, m - 40); i < 256; i++) { const v = (h[i - 1] || 0) + h[i] + (h[i + 1] || 0); if (v > best) { best = v; b = i; } } return b; }
+/** Muren zoeken. Op de automatische stand worden enkele grenzen tussen licht en donker geprobeerd en wint de tekening die het best klopt:
+    gesloten gevel, veel deurbogen, lange muren en weinig losse eindjes. o.v schuift vanaf die grens naar strenger of ruimer. */
 function detect(img, w, h, s, o = {}) {
-  const N = w * h, lum = new Uint8Array(N), blue = new Uint8Array(N), px = m => Math.max(1, Math.round(m / s));
+  const N = w * h, lum = new Uint8Array(N), blue = new Uint8Array(N);
   for (let i = 0; i < N; i++) { const r = img[i * 4], g = img[i * 4 + 1], b = img[i * 4 + 2]; lum[i] = r * .3 + g * .59 + b * .11; if (b - r > 45 && b > g - 10) blue[i] = 1; }
-  const thr = limitAt(lum, o.v ?? 5.5), ink = new Uint8Array(N); for (let i = 0; i < N; i++) ink[i] = lum[i] < thr || (blue[i] && lum[i] < Math.max(215, thr)) ? 1 : 0;
-  const soft = new Uint8Array(N), sthr = Math.min(228, thr + 70); for (let i = 0; i < N; i++) soft[i] = lum[i] < sthr ? 1 : 0; // deurbogen zijn vaak dunner en lichter getekend
+  const bg = paper(lum); if (bg < 246) { const f = new Uint8Array(256); for (let i = 0; i < 256; i++) f[i] = Math.min(255, Math.round(i * 250 / bg)); for (let i = 0; i < N; i++) lum[i] = f[lum[i]]; } // grijs papier wit maken
+  const B = Math.min(250, Math.max(bg, 246)), v = o.v ?? 5.5, auto = threshold(lum), tries = [...new Set([auto, 150, 185, 210, 228])].filter(t => t >= auto).sort((a, b) => a - b);
+  let best = null; for (const t of tries) { const r = lines1(lum, blue, w, h, s, { ...o, thr: t, bg: B }); r.score = r.walls.length ? r.len + r.doors - 4 * r.loose + (r.closed ? 20 : 0) : -1; r.thr = t; if (!best || r.score > best.score * 1.1) best = r; }
+  if (Math.abs(v - 5.5) > .01) { const t0 = best.thr, t = v < 5.5 ? 45 + (t0 - 45) * (v - 1) / 4.5 : t0 + (B - 6 - t0) * (v - 5.5) / 4.5; best = lines1(lum, blue, w, h, s, { ...o, thr: t, bg: B }); best.thr = t; }
+  return best;
+}
+function lines1(lum, blue, w, h, s, o) {
+  const N = w * h, px = m => Math.max(1, Math.round(m / s));
+  const thr = o.thr, ink = new Uint8Array(N); for (let i = 0; i < N; i++) ink[i] = lum[i] < thr || (blue[i] && lum[i] < Math.max(215, thr)) ? 1 : 0;
+  const soft = new Uint8Array(N), sthr = Math.min(o.bg - 14, Math.max(thr + 60, thr + (o.bg - thr) * .6)); for (let i = 0; i < N; i++) soft[i] = lum[i] < sthr ? 1 : 0; // deurbogen zijn vaak dunner en lichter getekend
   // Kleine losse vormen (tekst, symbolen) weglaten
   const keep = new Uint8Array(N), seen = new Uint8Array(N), st = new Int32Array(N), minC = px(1);
   for (let i = 0; i < N; i++) if (ink[i] && !seen[i]) {
@@ -25,10 +37,15 @@ function detect(img, w, h, s, o = {}) {
   // Lijnen: a = lengterichting, b = dwarsrichting. dir 0 = horizontaal, 1 = verticaal
   const at = (m, d, a, b) => { const x = d ? b : a, y = d ? a : b; return x < 0 || y < 0 || x >= w || y >= h ? 0 : m[y * w + x]; };
   const minL = px(o.min || 0.5), lines = [[], []];
+  // Holle muren dichtmaken: tussen twee evenwijdige lijnen op muurdikte van elkaar wordt de ruimte gevuld, zodat elk stuk één muur met één dikte is
+  const solidM = [0, 1].map(d => { const A = d ? h : w, B = d ? w : h, long = new Uint8Array(N), m = keep.slice(), idx = (a, b) => d ? a * w + b : b * w + a, max = px(.42);
+    for (let b = 0; b < B; b++) for (let a = 0; a < A; a++) if (keep[idx(a, b)]) { const s0 = a; let e = a, gap = 0; for (; a < A && gap <= 1; a++) if (keep[idx(a, b)]) { e = a; gap = 0; } else gap++; if (e - s0 + 1 >= minL) for (let q = s0; q <= e; q++) long[idx(q, b)] = 1; a--; }
+    for (let a = 0; a < A; a++) { let last = -1; for (let b = 0; b < B; b++) if (long[idx(a, b)]) { if (last >= 0 && b - last > 1 && b - last <= max) for (let q = last + 1; q < b; q++) m[idx(a, q)] = 1; last = b; } }
+    return m; });
   for (const d of [0, 1]) {
-    const A = d ? h : w, B = d ? w : h; let open = [];
+    const A = d ? h : w, B = d ? w : h, M = solidM[d]; let open = [];
     for (let b = 0; b < B; b++) {
-      const runs = []; for (let a = 0; a < A; a++) if (at(keep, d, a, b)) { const s0 = a; let e = a, gap = 0; for (; a < A && gap <= 1; a++) if (at(keep, d, a, b)) { e = a; gap = 0; } else gap++; if (e - s0 + 1 >= minL) runs.push([s0, e]); a--; }
+      const runs = []; for (let a = 0; a < A; a++) if (at(M, d, a, b)) { const s0 = a; let e = a, gap = 0; for (; a < A && gap <= 1; a++) if (at(M, d, a, b)) { e = a; gap = 0; } else gap++; if (e - s0 + 1 >= minL) runs.push([s0, e]); a--; }
       const next = []; for (const r of runs) { const g = open.find(q => { const ov = Math.min(q.l1, r[1]) - Math.max(q.l0, r[0]); return ov > 0.7 * Math.min(q.l1 - q.l0, r[1] - r[0]) && ov > 0.5 * Math.max(q.l1 - q.l0, r[1] - r[0]); }); if (g) { g.b1 = b; g.a0 = Math.min(g.a0, r[0]); g.a1 = Math.max(g.a1, r[1]); g.l0 = r[0]; g.l1 = r[1]; if (!next.includes(g)) next.push(g); } else { const n = { a0: r[0], a1: r[1], l0: r[0], l1: r[1], b0: b, b1: b, n: 1 }; lines[d].push(n); next.push(n); } }
       open = next;
     }
@@ -54,7 +71,7 @@ function detect(img, w, h, s, o = {}) {
       const row = [l]; used.add(l); for (const q of L) if (!used.has(q) && Math.abs(mid(q) - mid(l)) * s < .16) { const last = row[row.length - 1]; if (q.a0 > last.a1 - px(.2)) { row.push(q); used.add(q); } }
       row.forEach((q, i) => {
         const b = mid(q), T = Math.max(1, th(q)), prof = [], tag = [];
-        for (let a = q.a0; a <= q.a1; a++) { let n = 0, bl = 0, cr = 0, lo = 255, hi = 255, down = true; for (let y = q.b0 - 2; y <= q.b1 + 2; y++) { const v = at(keep, d, a, y), L = at(lum, d, a, y); if (v) { n++; bl += at(blue, d, a, y); } if (down) { if (L < lo) lo = L; else if (L > lo + 35 && lo < 200) { cr++; down = false; hi = L; } } else if (L > hi) hi = L; else if (L < hi - 35) { down = true; lo = L; } } /* cr = aantal lijnen naast elkaar */ let sum = 0; for (let y = q.b0; y <= q.b1; y++) sum += at(lum, d, a, y); prof.push([n / T, n ? bl / n : 0, cr, n, sum / T]); }
+        for (let a = q.a0; a <= q.a1; a++) { let n = 0, bl = 0, cr = 0, lo = 255, hi = 255, down = true; for (let y = q.b0 - 2; y <= q.b1 + 2; y++) { const v = at(solidM[d], d, a, y), L = at(lum, d, a, y); if (v) { n++; bl += at(blue, d, a, y); } if (down) { if (L < lo) lo = L; else if (L > lo + 35 && lo < 200) { cr++; down = false; hi = L; } } else if (L > hi) hi = L; else if (L < hi - 35) { down = true; lo = L; } } /* cr = aantal lijnen naast elkaar */ let sum = 0; for (let y = q.b0; y <= q.b1; y++) sum += at(lum, d, a, y); prof.push([n / T, n ? bl / n : 0, cr, n, sum / T]); }
         const med = prof.map(p => p[0]).sort((x, y) => x - y)[prof.length >> 1];
         for (const p of prof) tag.push(p[1] > .5 ? 'g' : p[0] < .05 ? 'o' : T >= 4 && (p[2] >= 3 || (med > .65 && p[0] < .6 && p[2] === 2)) ? 'g' : T >= 5 && p[2] === 1 && p[0] < .6 ? 'd' : 'w'); // d = dunner stuk in dezelfde lijn
         const parts = []; tag.forEach((t, k) => { const e = parts[parts.length - 1]; if (e && e.t === t) e.e = k; else parts.push({ t, s: k, e: k }); });
@@ -75,28 +92,31 @@ function detect(img, w, h, s, o = {}) {
     swings.sort((p, q) => q.q - p.q);
   }
   const uniq = []; for (const q of swings) if (!uniq.some(p => p.d === q.d && Math.abs(p.b - q.b) * s < .4 && Math.min(p.a1, q.a1) - Math.max(p.a0, q.a0) > .3 * Math.min(p.a1 - p.a0, q.a1 - q.a0))) uniq.push(q);
+  // Hoe open is de muur op die plek? Bij twijfel tussen opening en deurblad wint de plek waar de muur echt onderbroken is.
+  const gapOf = q => { const n = Math.round(q.a1 - q.a0), lo = Math.round(q.b - q.t / 2), hi = Math.round(q.b + q.t / 2); let open = 0, all = 0; for (let a = Math.round(q.a0 + n * .15); a <= q.a1 - n * .15; a++) { let c = 0; for (let b = lo; b <= hi; b++) c += at(solidM[q.d], q.d, a, b); all++; if (c < (hi - lo + 1) * .5) open++; } return all ? open / all : 0; };
+  for (const q of uniq) q.gap = gapOf(q);
   const leaves = []; // elke boog heeft twee benen: de opening in de muur en het deurblad. De dikste, langste lijn is de muur.
   const same = (p, q) => p.d !== q.d && Math.abs(p.hinge - q.b) * s < .3 && Math.abs(p.b - q.hinge) * s < .3 && Math.abs(p.r - q.r) * s < .2;
   for (const q of uniq) { // plek vrijmaken in de muur en de deur erin zetten
     // aan de sluitkant moet een muur (of de andere helft van een dubbele deur) zitten, anders is het het openstaande deurblad
     const e = px(.35), wall = segs.some(p => p.k !== 'deur' && (p.d === q.d ? Math.abs(p.b - q.b) * s < .25 && (q.dir > 0 ? p.a1 > q.latch + px(.15) && p.a0 < q.latch + e : p.a0 < q.latch - px(.15) && p.a1 > q.latch - e) : (p.a1 - p.a0) * s > .6 && Math.abs(p.b - q.latch) < e && p.a0 - e <= q.b && p.a1 + e >= q.b)), twin = uniq.some(p => p !== q && p.d === q.d && Math.abs(p.b - q.b) * s < .25 && p.dir === -q.dir && Math.abs(p.latch - q.latch) < px(.2));
-    if (!wall && !twin) continue; if (uniq.some(p => same(p, q) && (p.t > q.t * 1.3 || p.t > q.t * .77 && p.len > q.len * 1.3))) continue;
+    if (!wall && !twin) continue; if (uniq.some(p => same(p, q) && (p.t * s > .06 || p.len > q.len) && p.gap > q.gap + .4)) continue; if (uniq.some(p => same(p, q) && !(q.gap > p.gap + .4) && (p.t > q.t * 1.3 || p.t > q.t * .77 && p.len > q.len * 1.3))) continue;
     leaves.push(q);
     const near = segs.filter(p => p.d === q.d && Math.abs(p.b - q.b) * s < .3), L = q.a1 - q.a0; if (!near.some(p => p.a0 < q.a1 + px(.35) && p.a1 > q.a0 - px(.35))) continue;
-    const old = near.find(p => p.k === 'deur' && Math.min(p.a1, q.a1) - Math.max(p.a0, q.a0) > L * .4); if (old) { old.arc = true; continue; }
-    for (const p of near) if (p.a1 > q.a0 && p.a0 < q.a1) { const right = { ...p, a0: q.a1 }; if (p.a0 < q.a0 && p.a1 > q.a1) { p.a1 = q.a0; segs.push(right); } else if (p.a0 >= q.a0 && p.a1 <= q.a1) p.gone = true; else if (p.a0 < q.a0) p.a1 = q.a0; else p.a0 = q.a1; }
-    segs.push({ d: q.d, a0: q.a0, a1: q.a1, b: q.b, t: q.t, k: 'deur', arc: true }); sure++;
+    const old = near.find(p => p.k === 'deur' && Math.min(p.a1, q.a1) - Math.max(p.a0, q.a0) > L * .4); if (old) old.arc = true; const D0 = old || q;
+    for (const p of near) if (p !== old && !(old && p.k === 'deur') && p.a1 > D0.a0 && p.a0 < D0.a1) { const right = { ...p, a0: D0.a1 }; if (p.a0 < D0.a0 && p.a1 > D0.a1) { p.a1 = D0.a0; segs.push(right); } else if (p.a0 >= D0.a0 && p.a1 <= D0.a1) p.gone = true; else if (p.a0 < D0.a0) p.a1 = D0.a0; else p.a0 = D0.a1; }
+    if (old) continue; segs.push({ d: q.d, a0: q.a0, a1: q.a1, b: q.b, t: q.t, k: 'deur', arc: true }); sure++;
   }
   for (let i = segs.length - 1; i >= 0; i--) if (segs[i].gone || segs[i].a1 - segs[i].a0 < 1) segs.splice(i, 1);
   // Openstaand deurblad: korte lijn haaks op het uiteinde van een deur
-  const doors = segs.filter(q => q.k === 'deur'); let S = segs.filter(q => q.k !== 'muur' || !leaves.some(e => e.d !== q.d && Math.abs(q.b - e.hinge) < px(.15) && q.a1 - q.a0 < e.r * 1.3 && Math.min(Math.abs(q.a0 - e.b), Math.abs(q.a1 - e.b)) < px(.3)) && !doors.some(e => { const L = e.a1 - e.a0; return e.d !== q.d && Math.abs(q.a1 - q.a0 - L) < L * .3 && q.t * s < .12 && Math.min(Math.abs(q.b - e.a0), Math.abs(q.b - e.a1)) < px(.15) && Math.min(Math.abs(q.a0 - e.b), Math.abs(q.a1 - e.b)) < px(.25); }));
+  const doors = segs.filter(q => q.k === 'deur'); let S = segs.filter(q => q.k !== 'muur' || !leaves.some(e => e.d !== q.d && Math.abs(q.b - e.hinge) < px(.15) && q.a1 - q.a0 < e.r * 1.3 + e.t && Math.min(Math.abs(q.a0 - e.b), Math.abs(q.a1 - e.b)) < px(.3) + e.t / 2) && !leaves.some(e => e.d !== q.d && Math.abs(q.b - e.latch) < px(.2) && (q.a1 - q.a0) * s < .75 && q.t * s < .12 + 1.5 * s && Math.min(Math.abs(q.a0 - e.b), Math.abs(q.a1 - e.b)) < px(.3) + e.t / 2) && !doors.some(e => { const L = e.a1 - e.a0; return e.d !== q.d && Math.abs(q.a1 - q.a0 - L) < L * .3 && q.t * s < .12 && Math.min(Math.abs(q.b - e.a0), Math.abs(q.b - e.a1)) < px(.15) && Math.min(Math.abs(q.a0 - e.b), Math.abs(q.a1 - e.b)) < px(.25); }));
   // Hoeken sluiten: uiteinden doortrekken tot de hartlijn van de dwarsmuur
   for (const q of S) if (q.k !== 'deur') for (const c of S) if (c.d !== q.d && c.a0 - px(.3) <= q.b && c.a1 + px(.3) >= q.b) { const r = c.t / 2 + px(.2); if (Math.abs(q.a0 - c.b) <= r) q.a0 = c.b; if (Math.abs(q.a1 - c.b) <= r) q.a1 = c.b; }
   // Meubels en losse lijnen: groepen die nergens op aansluiten
   const touch = (p, q) => { const e = px(p.k === 'deur' || q.k === 'deur' ? .3 : .2); if (p.d === q.d) return Math.abs(p.b - q.b) < e && p.a0 < q.a1 + e && q.a0 < p.a1 + e; return q.b > p.a0 - e && q.b < p.a1 + e && p.b > q.a0 - e && p.b < q.a1 + e; };
   const group = S.map(() => -1); let G = 0; const size = []; for (let i = 0; i < S.length; i++) if (group[i] < 0) { const q = [i]; group[i] = G; let x0 = 1e9, x1 = 0, y0 = 1e9, y1 = 0; for (let k = 0; k < q.length; k++) { const c = S[q[k]], X = c.d ? [c.b, c.b] : [c.a0, c.a1], Y = c.d ? [c.a0, c.a1] : [c.b, c.b]; x0 = Math.min(x0, X[0]); x1 = Math.max(x1, X[1]); y0 = Math.min(y0, Y[0]); y1 = Math.max(y1, Y[1]); for (let j = 0; j < S.length; j++) if (group[j] < 0 && touch(c, S[j])) { group[j] = G; q.push(j); } } size.push(Math.max(x1 - x0, y1 - y0) * s); G++; }
   S = S.filter((_, i) => size[group[i]] >= 4);
-  if (!S.length) return { walls: [], doors: 0, thr };
+  if (!S.length) return { walls: [], doors: 0, loose: 0, len: 0, styles: 0 };
   // Buiten bepalen: vanaf de rand vollopen, met deuren en openingen dicht
   const c = .1, gw = Math.ceil(w * s / c) + 4, gh = Math.ceil(h * s / c) + 4, block = new Uint8Array(gw * gh), set = (x, y) => { const X = Math.round(x * s / c) + 2, Y = Math.round(y * s / c) + 2; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (X + i >= 0 && Y + j >= 0 && X + i < gw && Y + j < gh) block[(Y + j) * gw + X + i] = 1; };
   const bar = (d, a0, a1, b) => { for (let a = a0; a <= a1; a += c / s / 2) d ? set(b, a) : set(a, b); set(d ? b : a1, d ? a1 : b); };
@@ -107,24 +127,39 @@ function detect(img, w, h, s, o = {}) {
   const side = (q, k) => { let n = 0, t = 0; for (let f = .1; f < .95; f += .1) { t++; const a = q.a0 + (q.a1 - q.a0) * f, off = q.t / 2 + px(.3); if (closed) { const b = q.b + k * off, X = Math.round((q.d ? b : a) * s / c) + 2, Y = Math.round((q.d ? a : b) * s / c) + 2; n += X < 0 || Y < 0 || X >= gw || Y >= gh ? 1 : out[Y * gw + X]; } else n += S.some(r => r !== q && r.d === q.d && (r.b - q.b) * k > off && r.a0 <= a && r.a1 >= a) ? 0 : 1; } return n / t; };
   // Zelfde lijnstijl = zelfde invulling: stukken met gelijke dikte, aantal lijnen, vulling en tint vormen een groep
   const styles = []; for (const q of [...S].sort((a, b) => b.a1 - b.a0 - a.a1 + a.a0)) { if (q.k === 'deur' || !q.sig) continue; const g = q.sig, L = q.a1 - q.a0; let c = styles.find(c => c.blue === g.blue && c.n === g.n && Math.abs(c.t - g.t) <= Math.max(1.5, c.t * .25) && Math.abs(c.fill - g.fill) < .25 && Math.abs(c.dark - g.dark) < 45); if (!c) styles.push(c = { ...g, L: 0, glas: 0, id: styles.length + 1 }); c.t = (c.t * c.L + g.t * L) / (c.L + L); c.L += L; if (q.k === 'glas') c.glas += L; q.st = c; }
+  // Gelijke dikte op de tekening = dezelfde muur. De diktes worden gegroepeerd over de hele tekening, dus kleine meetfouten tellen niet.
+  const groups = [], tol = t => Math.max(1.6, t * .2), solid = S.filter(q => q.k === 'muur' && q.sig); for (const q of [...solid].sort((a, b) => b.a1 - b.a0 - a.a1 + a.a0)) { const L = q.a1 - q.a0; let g = null; for (const c of groups) if (Math.abs(c.t - q.t) <= tol(c.t) && (!g || Math.abs(c.t - q.t) < Math.abs(g.t - q.t))) g = c; if (!g) groups.push(g = { t: q.t, L: 0, out: 0 }); g.t = (g.t * g.L + q.t * L) / (g.L + L); g.L += L; q.g = g; }
+  const total = groups.reduce((a, g) => a + g.L, 0); for (const g of [...groups].sort((a, b) => a.L - b.L)) { const m = groups.filter(c => c !== g && !c.to && Math.abs(c.t - g.t) <= (g.L < total * .06 ? Math.max(3, c.t * .4) : tol(c.t))).sort((a, b) => Math.abs(a.t - g.t) - Math.abs(b.t - g.t))[0]; if (m) { m.t = (m.t * m.L + g.t * g.L) / (m.L + g.L); m.L += g.L; g.to = m; } }
+  for (const q of solid) while (q.g.to) q.g = q.g.to; const real = groups.filter(g => !g.to); real.forEach((g, i) => { g.id = 100 + i; });
+  for (const q of solid) { const u = side(q, -1), v = side(q, 1); if (Math.max(u, v) > .5 && Math.min(u, v) < .5) q.g.out += q.a1 - q.a0; }
   const walls = []; const O = o.x || 0, OY = o.y || 0, r2 = v => Math.round(v * 100) / 100;
   for (const q of S) {
     const u = side(q, -1), v = side(q, 1); if (closed && q.k !== 'deur' && u > .8 && v > .8) continue; // maatlijn of tekening buiten het gebouw
-    if ((q.a1 - q.a0) * s < .12) continue; const outer = Math.max(u, v) > .5 && Math.min(u, v) < .5, T = (q.st?.t ?? q.t) * s, glass = q.st ? q.st.glas > q.st.L / 2 : q.k === 'glas';
-    const type = q.k === 'deur' ? 'deur' : glass ? (outer ? 'hr' : 'glas') : outer ? 'buiten' : T >= .33 ? 'beton' : T >= .19 ? 'steen' : 'gips';
-    const p = q.d ? [q.b, q.a0, q.b, q.a1] : [q.a0, q.b, q.a1, q.b]; walls.push({ type, auto: true, st: q.st?.id, x1: r2(p[0] * s + O), y1: r2(p[1] * s + OY), x2: r2(p[2] * s + O), y2: r2(p[3] * s + OY) });
+    if ((q.a1 - q.a0) * s < .12) continue; const outer = Math.max(u, v) > .5 && Math.min(u, v) < .5, T = (q.g?.t ?? q.t) * s, share = q.g ? q.g.out / q.g.L : 0, front = q.g ? share > .7 || outer && share > .15 : outer, glass = q.st ? q.st.glas > q.st.L / 2 : q.k === 'glas';
+    const type = q.k === 'deur' ? 'deur' : glass ? (outer ? 'hr' : 'glas') : front ? 'buiten' : T >= .33 ? 'beton' : T >= .17 ? 'steen' : 'gips';
+    const p = q.d ? [q.b, q.a0, q.b, q.a1] : [q.a0, q.b, q.a1, q.b]; walls.push({ type, auto: true, st: glass ? q.st?.id : q.g?.id ?? q.st?.id, x1: r2(p[0] * s + O), y1: r2(p[1] * s + OY), x2: r2(p[2] * s + O), y2: r2(p[3] * s + OY) });
   }
   // Aansluitende stukken van dezelfde soort samenvoegen
   for (let i = 0; i < walls.length; i++) for (let j = 0; j < walls.length; j++) { const p = walls[i], q = walls[j]; if (i === j || !p || !q || p.type !== q.type || p.st !== q.st || p.type === 'deur') continue; if (Math.abs(p.x2 - q.x1) < .06 && Math.abs(p.y2 - q.y1) < .06 && ((p.x1 === p.x2) === (q.x1 === q.x2))) { p.x2 = q.x2; p.y2 = q.y2; walls.splice(j, 1); if (j < i) i--; j = -1; } }
-  return { walls, doors: sure, closed, thr, styles: styles.length };
+  // Losse eindjes: uiteinden van muren waar niets op aansluit. Veel daarvan wijst op meubels of tekst.
+  const ends = walls.filter(w => w.type !== 'deur').flatMap(w => [[w, w.x1, w.y1], [w, w.x2, w.y2]]), hitW = (w, x, y) => { const a = w.x2 - w.x1, b = w.y2 - w.y1, t = Math.max(0, Math.min(1, ((x - w.x1) * a + (y - w.y1) * b) / (a * a + b * b || 1))); return Math.hypot(x - w.x1 - t * a, y - w.y1 - t * b) < .2; };
+  const loose = ends.filter(([w, x, y]) => !walls.some(q => q !== w && hitW(q, x, y))).length, len = walls.reduce((a, w) => a + (w.type === 'deur' ? 0 : Math.hypot(w.x2 - w.x1, w.y2 - w.y1)), 0);
+  return { walls, doors: sure, closed, loose, len, styles: real.length };
 }
 /** Gebied herkennen: alles wat vanaf de rand van de tekening niet bereikbaar is.
     v = gevoeligheid 1..10: hoger telt lichtere lijnen mee en sluit grotere openingen in de gevel. walls: al getekende muren in meters. */
 function area(img, w, h, s, o = {}) {
+  let best = area1(img, w, h, s, o); if (!img || (o.v ?? 5.5) < 5.5) return best;
+  // Lichte, grijze tekening: steeds lichtere lijnen laten meetellen. Het grootste gebied met de strakste rand wint.
+  const score = P => P.reduce((t, p) => t + Math.abs(p.reduce((a, q, i) => { const n = p[(i + 1) % p.length]; return a + q.x * n.y - n.x * q.y; }, 0)) / 2 - .7 * p.reduce((a, q, i) => { const n = p[(i + 1) % p.length]; return a + Math.hypot(q.x - n.x, q.y - n.y); }, 0), 0);
+  let A = score(best); for (const m of [165, 190, 212, 228]) { const p = area1(img, w, h, s, { ...o, least: m }), a = score(p); if (p.length && (!best.length || a > A + Math.abs(A) * .04)) { best = p; A = a; } }
+  return best;
+}
+function area1(img, w, h, s, o) {
   const v = Math.max(1, Math.min(10, o.v ?? 5.5)); let N = w * h, O = o.x || 0, OY = o.y || 0, ink = new Uint8Array(N);
-  if (img) { const lum = new Uint8Array(N); for (let i = 0; i < N; i++) lum[i] = img[i * 4] * .3 + img[i * 4 + 1] * .59 + img[i * 4 + 2] * .11; const t = limitAt(lum, v); for (let i = 0; i < N; i++) ink[i] = lum[i] < t ? 1 : 0;
+  if (img) { const lum = new Uint8Array(N); for (let i = 0; i < N; i++) lum[i] = img[i * 4] * .3 + img[i * 4 + 1] * .59 + img[i * 4 + 2] * .11; const bg = paper(lum); if (bg < 246) for (let i = 0; i < N; i++) lum[i] = Math.min(255, Math.round(lum[i] * 250 / bg)); const t = Math.max(limitAt(lum, v), o.least || 0); for (let i = 0; i < N; i++) ink[i] = lum[i] < t ? 1 : 0;
     // Kader van het tekenblad weghalen: een dun, los lijnenspel dat bijna het hele blad omvat
-    const seen = new Uint8Array(N), st = new Int32Array(N); for (let i = 0; i < N; i++) if (ink[i] && !seen[i]) { let n = 0, k = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; st[n++] = i; seen[i] = 1; while (k < n) { const c = st[k++], x = c % w, y = (c - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy, j = Y * w + X; if (X >= 0 && Y >= 0 && X < w && Y < h && ink[j] && !seen[j]) { seen[j] = 1; st[n++] = j; } } } const bw = x1 - x0, bh = y1 - y0; if (bw > w * .85 && bh > h * .85 && n < 2 * (bw + bh) * 5) { let edge = 0; for (let q = 0; q < n; q++) { const x = st[q] % w, y = (st[q] - x) / w; if (Math.min(x - x0, x1 - x, y - y0, y1 - y) < 6) edge++; } if (edge > n * .75) for (let q = 0; q < n; q++) ink[st[q]] = 0; } } }
+    const seen = new Uint8Array(N), st = new Int32Array(N); for (let i = 0; i < N; i++) if (ink[i] && !seen[i]) { let n = 0, k = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; st[n++] = i; seen[i] = 1; while (k < n) { const c = st[k++], x = c % w, y = (c - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy, j = Y * w + X; if (X >= 0 && Y >= 0 && X < w && Y < h && ink[j] && !seen[j]) { seen[j] = 1; st[n++] = j; } } } const bw = x1 - x0, bh = y1 - y0; if (Math.max(bw / w, bh / h) > .3 && Math.min(bw, bh) * s < 1 && n < .4 * (bw + 1) * (bh + 1)) { for (let q = 0; q < n; q++) ink[st[q]] = 0; continue; } /* losse maatlijn */ if (bw > w * .85 && bh > h * .85 && n < 2 * (bw + bh) * 5) { let edge = 0; for (let q = 0; q < n; q++) { const x = st[q] % w, y = (st[q] - x) / w; if (Math.min(x - x0, x1 - x, y - y0, y1 - y) < 6) edge++; } if (edge > n * .75) for (let q = 0; q < n; q++) ink[st[q]] = 0; } } }
   for (const q of o.walls || []) { const L = Math.hypot(q.x2 - q.x1, q.y2 - q.y1), n = Math.ceil(L / s * 2) + 1; for (let i = 0; i <= n; i++) { const x = Math.round((q.x1 + (q.x2 - q.x1) * i / n - O) / s), y = Math.round((q.y1 + (q.y2 - q.y1) * i / n - OY) / s); if (x >= 0 && y >= 0 && x < w && y < h) ink[y * w + x] = 1; } }
   { const p = Math.ceil((.3 + (v - 1) * .15) / s) + 3, W = w + 2 * p, H = h + 2 * p, big = new Uint8Array(W * H); for (let y = 0; y < h; y++) big.set(ink.subarray(y * w, y * w + w), (y + p) * W + p); ink = big; w = W; h = H; N = W * H; O -= p * s; OY -= p * s; } // lege marge, ook als de gevel tegen de rand van de tekening ligt
   // Afstand tot de dichtstbijzijnde 1 in m, in pixels (chamfer)

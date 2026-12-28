@@ -7,9 +7,9 @@ test('vrijeruimtedemping op 1 m bij 5190 MHz is ongeveer 46,8 dB', () => {
   const p = empty(), r = E.radiosOf(p)[0], l = E.link(p, r, r.ap.x, r.ap.y);
   assert.equal(r.freq, 5190); near(l.fspl1, 46.75, 0.1); near(l.d, 1.6, 0.01);
 });
-test('een betonwand kost 20 dB op 5 GHz', () => {
+test('een betonwand kost 26 dB op 5 GHz', () => {
   const p = empty(), r = E.radiosOf(p)[0], a = E.link(p, r, 16, 5.5).rssi;
-  p.walls = [{ type: 'beton', x1: 10, y1: 0, x2: 10, y2: 20 }]; near(a - E.link(p, r, 16, 5.5).rssi, 20, 1e-9);
+  p.walls = [{ type: 'beton', x1: 10, y1: 0, x2: 10, y2: 20 }]; near(a - E.link(p, r, 16, 5.5).rssi, 26, 1e-9);
 });
 test('ruis is -94 dBm bij 20 MHz en stijgt 3 dB per verdubbeling', () => { near(E.noise(20), -94, 0.1); near(E.noise(40) - E.noise(20), 3, 0.05); });
 test('hoogste HE-snelheid klopt: 80 MHz, 2 streams, MCS 11 is ongeveer 1201 Mbps', () => near(E.phyRate(60, 80, 2, 6).rate, 1201, 3));
@@ -40,7 +40,7 @@ test('meer belasting verhoogt de responstijd', () => {
 
 test('een verdieping hoger kost een betonvloer extra', () => {
   const p = empty(); p.floors.push({}); const r = E.radiosOf(p)[0], a = E.link(p, r, 6, 5.5, 0), b = E.link(p, r, 6, 5.5, 1);
-  assert.equal(a.slab, 0); assert.equal(b.slab, 20); assert.ok(b.rssi < a.rssi - 19);
+  assert.equal(a.slab, 0); assert.equal(b.slab, 19); assert.ok(b.rssi < a.rssi - 18);
 });
 test('muren op een andere verdieping tellen niet mee', () => {
   const p = empty(); p.floors.push({}); const r = E.radiosOf(p)[0], a = E.link(p, r, 16, 5.5, 0).rssi;
@@ -68,7 +68,7 @@ test('OFDMA verlaagt de overhead bij drukte', () => { const a = E.run(crowded(5,
 test('airtime komt niet boven 100% uit bij gewone data', () => { const p = crowded(4); p.users.forEach(u => { u.activity = 'file'; }); const s = E.run(p, 60, 7); s.radios.forEach(r => assert.ok(r.util <= 1.02, r.id + ' ' + r.util)); });
 test('meer SSID\'s met een lage snelheid kosten meer beacons', () => { const g = (ssid, min) => E.run(crowded(1, feat({ ssid, min })), 5, 7).radios[0].mgmt; assert.ok(g(8, 6) > 3.9 * g(2, 6)); assert.ok(g(4, 24) < g(4, 6)); });
 test('deuren gaan open voor lopers en weer dicht', () => { const s = new E.Sim(S.office(), 7); let open = 0, shut = false; for (let i = 0; i < 1200; i++) { s.step(.1); if (s.open.size) open++; else if (open) shut = true; } assert.ok(open > 5 && shut); });
-test('eigen demping van een muur gaat voor die van het materiaal', () => { const p = S.office(), w = p.walls[0]; assert.equal(E.wallDb(p, w, '5'), 18); p.mat = { buiten: { '5': 11 } }; assert.equal(E.wallDb(p, w, '5'), 11); w.db = { '5': 30 }; assert.equal(E.wallDb(p, w, '5'), 30); });
+test('eigen demping van een muur gaat voor die van het materiaal', () => { const p = S.office(), w = p.walls[0]; assert.equal(E.wallDb(p, w, '5'), 21); p.mat = { buiten: { '5': 11 } }; assert.equal(E.wallDb(p, w, '5'), 11); w.db = { '5': 30 }; assert.equal(E.wallDb(p, w, '5'), 30); });
 test('opname bevat elke persoon en de ranglijst loopt van slecht naar goed', () => { const s = new E.Sim(S.office(), 7, true); for (let i = 0; i < 600; i++) s.step(.1); assert.ok(s.frames.length >= 119 && s.frames.length < 145); assert.equal(s.frames[9].ids.length, s.users.length); const r = s.ranking(); assert.equal(r.length, s.users.length); for (let i = 1; i < r.length; i++) assert.ok(r[i - 1].score <= r[i].score); });
 test('AP\'s automatisch plaatsen haalt het doel, en een strenger doel vraagt minstens evenveel AP\'s', () => {
   const p = S.office(), go = t => L.autoPlace(p, 0, { target: t, band: '5', eirp: 14, model: S.models.w6 }), a = go(-67), b = go(-75); assert.ok(a.ok && b.ok); assert.ok(a.spots.length >= b.spots.length);
@@ -237,4 +237,61 @@ test('antenneverschil: een telefoon meet 7 dB minder dan een laptop, een tablet 
 });
 test('cijfers per client: laagste, gemiddelde en hoogste kloppen met de opname', () => {
   const s = new E.Sim(S.office(), 7, true); for (let i = 0; i < 1200; i++) s.step(.1); const n = E.FIELDS.length; s.users.forEach((u, i) => { for (const k of ['rtt', 'snr', 'share', 'noise']) { const v = s.frames.map(f => f.u[i * n + E.FIELDS.indexOf(k)]).filter(x => !Number.isNaN(x)), q = u.ag[k]; near(q.max, Math.max(...v), .01); near(q.min, Math.min(...v), .01); near(q.sum / q.n, v.reduce((a, b) => a + b, 0) / v.length, .05); } assert.ok(u.ag.share.max <= 1 && u.ag.noise.max < -80); });
+});
+test('deur plaatsen: 1 m in een muur, in een opening, en breder of smaller maken', () => {
+  const len = w => Math.hypot(w.x2 - w.x1, w.y2 - w.y1), p = { walls: [{ type: 'gips', x1: 0, y1: 0, x2: 10, y2: 0, st: 3 }] };
+  assert.equal(L.doorSpot(p, 0, { x: 5, y: 2 }, 1, .3), null); assert.equal(L.doorSpot(p, 1, { x: 5, y: 0 }, 1, .3), null);
+  const d = L.addDoor(p, 0, L.doorSpot(p, 0, { x: 5, y: .1 }, 1, .3), 1); near(len(d), 1, 1e-9); assert.equal(p.walls.length, 3); assert.equal(L.doorSpot(p, 0, { x: 5, y: 0 }, 1, .3), null);
+  for (const W of [2.4, .8]) { near(L.setDoorWidth(p, d, W), W, 1e-9); near(p.walls.reduce((a, w) => a + len(w), 0), 10, 1e-9); }
+  const e = L.addDoor(p, 0, L.doorSpot(p, 0, { x: .1, y: 0 }, 1, .3), 1); near(Math.min(e.x1, e.x2), 0, 1e-9); near(len(e), 1, 1e-9); near(L.setDoorWidth(p, e, 1.5), 1.5, 1e-9); near(L.setDoorWidth(p, e, .9), .9, 1e-9); near(p.walls.reduce((a, w) => a + len(w), 0), 10, 1e-9);
+  const g = { walls: [{ type: 'steen', x1: 0, y1: 0, x2: 0, y2: 4 }, { type: 'steen', x1: 0, y1: 5.2, x2: 0, y2: 9 }] }, s = L.doorSpot(g, 0, { x: .1, y: 4.6 }, 1, .3); assert.equal(s.i, -1); near(len(L.addDoor(g, 0, s, 1)), 1.2, 1e-9);
+});
+test('automatisch plaatsen: kamers zonder deur tellen mee en geen AP tegen een muur', () => {
+  const W = (type, x1, y1, x2, y2) => ({ type, x1, y1, x2, y2 }), p = { ...S.office(), w: 22, h: 12, floors: [{ id: 'f', name: 'F', x: 0, y: 0, w: 22, h: 12 }], stairs: [], areas: [], users: [], aps: [], walls: [W('buiten', 1, 1, 21, 1), W('buiten', 21, 1, 21, 11), W('buiten', 21, 11, 1, 11), W('buiten', 1, 11, 1, 1), W('beton', 16, 1, 16, 11), W('beton', 16, 7, 21, 7)] };
+  assert.ok(!L.walkable(p, 0).some(c => c.x > 16.5)); assert.ok(L.floorCells(p, 0).some(c => c.x > 16.5 && c.y > 7.5));
+  const r = L.autoPlace(p, 0, { target: -67, band: '6', eirp: 21, model: S.models.w6e }); assert.ok(r.cov > 99.5); for (const q of r.spots) assert.ok(L.gapTo(p.walls, q.x, q.y) >= 1);
+});
+test('hoogte van een AP telt mee: 30 m is veel zwakker, behalve als er een verdieping boven ligt', () => {
+  const at = (h, floors) => { const p = S.office(); p.walls = []; p.floors = floors; p.aps = p.aps.slice(0, 1); p.aps[0].h = h; const r = E.radiosOf(p).find(r => r.band === '5'); return E.seen(p, r, p.aps[0].x, p.aps[0].y, 0); };
+  const one = [{ id: 'a', x: 0, y: 0, w: 40, h: 25 }], two = [...one, { id: 'b', x: 0, y: 0, w: 40, h: 25 }];
+  assert.ok(at(2.7, one) - at(30, one) > 25); near(at(30, two), at(3.49, two), .01);
+});
+
+test('bereik klopt met gepubliceerde binnenmodellen: tot 10 m vrije ruimte, met een gipswand binnen 5 dB van ITU-R P.1238 (niet-vrij zicht)', () => {
+  const p = S.office(), r = { ap: { ...p.aps[0], x: 0, y: 0, h: 1.1 }, band: '5', tx: 0, gain: 0, freq: 5500 }; p.walls = []; near(-E.link(p, r, 10, 0).rssi, 67.3, .2);
+  p.walls = [{ type: 'gips', x1: 1, y1: -5, x2: 1, y2: 5 }]; for (const d of [5, 10, 20, 30, 50]) near(-E.link(p, r, d, 0).rssi, 23.9 * Math.log10(d) + 30.13 + 24 * Math.log10(5.5), 5);
+});
+test('WMM: spraak houdt op een druk kanaal weinig vertraging, zonder WMM net zo veel als data', () => {
+  const go = wmm => { const p = S.office(); p.net.wmm = wmm; p.net.wan = 0; p.aps = [{ ...p.aps[0], x: 10, y: 6 }]; const u = (id, activity) => ({ id, name: id, device: 'laptop', x: 11, y: 6, f: 0, activity, move: 'still', route: [] }); p.users = [u('v', 'voip'), ...[1, 2, 3, 4].map(i => u('b' + i, 'file'))]; return E.run(p, 40, 3).users.map(s => s.st.rtt / s.st.rttN); };
+  const a = go(true), b = go(false); assert.ok(a[0] < 10 && a[1] > 3 * a[0], a.join()); near(b[0], b[1], 1); assert.ok(b[0] > 3 * a[0]);
+});
+test('sleutelcache: terug naar een bekend AP kost geen 802.1X meer', () => { const ms = (ft, k) => E.roamSteps(S.net, ft, k).reduce((a, s) => a + s[1], 0); assert.ok(ms(false, false) > 300); assert.ok(ms(false, true) < 50); assert.ok(ms(true) < 50); });
+test('telefoon in rust wil 12 dB winst, tijdens gebruik 8 dB', () => { const s = new E.Sim(S.office()), u = s.users.find(q => /phone|tablet/.test(q.u.device)) || Object.assign(s.users[0], { u: { ...s.users[0].u, device: 'phone' } }); u.activity = 'bg'; assert.equal(s.rule(u).diff, 12); u.activity = 'web'; assert.equal(s.rule(u).diff, 8); });
+test('met WPA2-PSK gebruikt niemand 6 GHz, met WPA3 wel', () => { const go = sec => { const p = require('../src/templates.js').LIST.office[2](); p.net.sec = sec; return E.run(p, 5, 3).users.filter(s => s.radio?.band === '6').length; }; assert.equal(go('psk'), 0); assert.ok(go('sae') > 5); });
+test('bar uit de rondleiding: niemand loopt door een pooltafel en elke ruimte is bereikbaar', () => {
+  const B = require('../src/templates.js').BAR, p = { ...S.office(), w: B.w, h: B.h, floors: [{ id: 'f', name: 'F', x: 0, y: 0, w: B.w, h: B.h }], stairs: [], walls: B.walls, aps: [], areas: [{ id: 'a', f: 0, kind: 'in', pts: B.area.map(([x, y]) => ({ x, y })) }, ...B.tables.map(([x, y, w, h], i) => ({ id: 't' + i, f: 0, kind: 'uit', pts: [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }] }))], users: [1, 2, 3, 4, 5, 6].map(i => ({ id: 'u' + i, name: 'u', device: 'laptop', x: 8, y: 5 + i * .5, f: 0, activity: 'web', move: 'free', route: [] })) };
+  const s = new E.Sim(p, 3); for (let i = 0; i < 9000; i++) { s.step(.1); for (const u of s.users) assert.ok(!B.tables.some(([x, y, w, h]) => u.x > x && u.x < x + w && u.y > y && u.y < y + h), u.x + ',' + u.y); }
+  const g = s.grids[0]; for (const [, x, y] of B.rooms) assert.ok(g.path(8, 6, x, y), x + ',' + y);
+});
+
+test('vertalingen: elke tekst heeft vier talen met dezelfde invulplekken', () => {
+  const D = require('../src/lang.js'), I = require('../src/i18n.js'), gaps = s => (s.match(/\{\d?\}/g) || []).length;
+  for (const [k, v] of Object.entries(D)) { assert.equal(v.length, 4, k); for (const t of v) { assert.ok(t.trim(), k); assert.equal(gaps(t), gaps(k), k); } }
+  I.use('nl'); assert.equal(I.t('Try again'), 'Opnieuw proberen'); assert.equal(I.t('Step 3 of 19'), 'Stap 3 van 19');
+  I.use('en'); assert.equal(I.t('Step 3 of 19'), 'Step 3 of 19');
+});
+
+test('open deur: het signaal gaat er recht doorheen en buigt om de rand', () => {
+  const p = { ...S.office(), aps: [], users: [], areas: [], stairs: [] }, d = { type: 'deur', f: 0, x1: 10, y1: 5, x2: 11, y2: 5 };
+  p.walls = [{ type: 'beton', f: 0, x1: 0, y1: 5, x2: 10, y2: 5 }, d, { type: 'beton', f: 0, x1: 11, y1: 5, x2: 20, y2: 5 }];
+  const r = { ap: { x: 10.5, y: 2, f: 0, h: 2.7 }, band: '5', tx: 14, gain: 4, freq: 5500 }, at = (x, y, o) => E.link(p, r, x, y, 0, o ? new Set([d]) : null).rssi;
+  assert.ok(Math.abs(at(10.5, 8, true) - at(10.5, 8, false) - 4) < .01); // recht erachter: de deur telt niet meer
+  assert.ok(at(12.3, 8, true) > at(12.3, 8, false) + 2); // schuin erachter: om de rand, beter dan door het beton
+  assert.equal(at(3, 5.5, true), at(3, 5.5, false)); // ver opzij: geen verschil
+  for (let x = 1; x < 20; x++) assert.ok(at(x, 7, true) >= at(x, 7, false) - 1e-9);
+});
+
+test('automatisch plaatsen: AP\'s liggen verspreid en midden in de ruimte', () => {
+  const p = S.office(), r = L.autoPlace(p, 0, { target: -67, band: '5', eirp: 18, model: S.models.w6e, second: true }), q = r.spots;
+  assert.ok(r.cov >= 97); for (let i = 0; i < q.length; i++) { assert.ok(L.gapTo(p.walls, q[i].x, q[i].y) >= 1); for (let j = 0; j < i; j++) assert.ok(Math.hypot(q[i].x - q[j].x, q[i].y - q[j].y) > 5); }
 });

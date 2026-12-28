@@ -24,7 +24,7 @@ const area = (name, x1, y1, x2, y2, f = 0) => ({ id: 'g' + f, name, kind: 'in', 
 const label = (t, x, y, f = 0) => ({ t, x, y, f });
 
 function home() {
-  const p = base('Home', 14, 11, ['Ground floor'], { sec: 'psk', ft: false, k: false, v: false, wan: 10, line: 500, ext24: 30, ext5: 10, slab: 'beton' });
+  const p = base('Home', 14, 11, ['Ground floor'], { sec: 'sae', ft: false, k: false, v: false, wan: 10, line: 500, ext24: 30, ext5: 10, slab: 'beton' });
   p.walls = [
     ...H('buiten', 1, 1, 13, win([2.5, 6.5], [9.5, 12])), ...V('buiten', 13, 1, 10, [5.75]), ...H('buiten', 10, 1, 13, win([10, 12])), ...V('buiten', 1, 1, 10, win([2, 4], [7, 9])),
     ...H('steen', 5.5, 1, 13, [2.5, 6, 10]), ...V('steen', 8, 1, 5.5), ...V('steen', 5, 5.5, 10, [5.8]), ...H('gips', 7.1, 5, 13, [5.25, 7.3, 10]), ...V('gips', 6.6, 7.1, 10), ...V('gips', 9, 7.1, 10)
@@ -40,7 +40,7 @@ function office() {
   for (const f of [0, 1]) p.walls.push(
     ...H('buiten', 1, 1, 59, f ? win([3, 22], [26, 34], [38, 57]) : [...win([3, 15], [18, 23], [25, 28]), 29, 30, ...win([32, 35], [37, 42], [45, 57])], f), ...V('buiten', 59, 1, 25, win([4, 9], [17, 22]), f), ...H('buiten', 25, 1, 59, win([3, 15], [42, 46], [49, 57]), f), ...V('buiten', 1, 1, 25, win([4, 9], [17, 22]), f),
     // kern: toiletten, lift, technische ruimte en trappenhuis, op beide verdiepingen gelijk
-    ...V('steen', 22, 14.5, 25, [], f), ...V('gips', 25, 16.5, 25, [], f), ...H('gips', 16.5, 22, 28, [23, 26], f), ...V('beton', 28, 14.5, 25, [], f), ...H('beton', 14.5, 28, 32, [29.5], f), ...H('beton', 18, 28, 32, [], f), ...V('beton', 32, 14.5, 18, [], f), ...V('beton', 37, 14.5, 25, [], f), ...V('beton', 41, 14.5, 25, [], f),
+    ...V('steen', 22, 14.5, 25, [], f), ...V('gips', 25, 16.5, 25, [], f), ...H('gips', 16.5, 22, 28, [23, 26], f), ...V('beton', 28, 14.5, 18, [], f), ...V('steen', 28, 18, 25, [], f), ...H('beton', 14.5, 28, 32, [29.5], f), ...H('beton', 18, 28, 32, [], f), ...V('beton', 32, 14.5, 18, [], f), ...V('beton', 37, 14.5, 25, [], f), ...V('beton', 41, 14.5, 25, [], f),
     ...H('gips', 14.5, 22, 28, [24.5], f), ...H('gips', 14.5, 32, 37, [34], f), ...H('beton', 14.5, 37, 41, [38.5], f), ...V('gips', 17, 14.5, 25, [], f), ...V('gips', 47, 14.5, 25, [], f));
   p.walls.push(
     ...H('gips', 11.5, 1, 17, [4, 13]), ...H('glas', 11.5, 17, 24, [20]), ...H('glas', 11.5, 36, 43, [39]), ...H('gips', 11.5, 43, 59, [46, 55]), ...V('gips', 17, 1, 11.5), ...V('glas', 24, 1, 11.5), ...V('glas', 36, 1, 11.5), ...V('gips', 43, 1, 11.5),
@@ -54,6 +54,7 @@ function office() {
   const ch = [36, 52, 100, 116, 132, 60, 124, 44, 108, 36];
   [[9, 5], [30, 5], [51, 5], [9, 19], [49.5, 18.5]].forEach(([x, y], i) => p.aps.push(ap(i, 'w6e', x, y, ch[i])));
   [[7, 5], [21, 6], [41, 5], [54, 7], [11.8, 13], [46, 16.5]].forEach(([x, y], i) => p.aps.push(ap(5 + i, 'w6e', x, y, [124, 44, 108, 36, 60, 100][i], { f: 1 })));
+  [[34.5, 21.5, 0, 44], [39, 17.5, 0, 108], [34.5, 21.5, 1, 52], [39, 17.5, 1, 132]].forEach(([x, y, f, c5], i) => p.aps.push(ap(11 + i, 'w6e', x, y, c5, { f }))); // serverruimte en trappenhuis: door beton komt van buiten bijna niets binnen
   const c = crowd(), desks = (xs, ys, f, acts) => { let i = 0; for (const y of ys) for (const x of xs) c.add('laptop', x, y, acts[i++ % acts.length], 'still', f); };
   desks([4, 8, 13], [3.5, 8], 0, ['mail', 'web', 'teams']); desks([19, 22], [4, 7], 0, ['teams']); desks([47, 51, 56], [3.5, 8], 0, ['web', 'teams', 'mail']); c.add('phone', 27, 4, 'voip'); c.add('phone', 33, 4, 'web'); c.add('phone', 6, 19, 'web', 'free'); c.add('tablet', 12, 21, 'stream'); c.add('laptop', 53, 20, 'teams');
   desks([4, 10, 16, 21], [3.5, 8], 1, ['mail', 'web', 'teams']); desks([27, 30, 33], [5], 1, ['teams']); desks([39, 45, 51, 56], [3.5, 8], 1, ['web', 'mail', 'teams']); c.add('laptop', 3.5, 19, 'teams', 'still', 1); c.add('laptop', 14, 19, 'teams', 'still', 1); c.add('phone', 44, 19, 'voip', 'free', 1);
@@ -79,7 +80,10 @@ function school() {
   c.add('phone', 3, 13, 'voip', 'route', 0, { route: [{ x: 61, y: 13 }, { x: 3, y: 13 }] });
   p.users = c.L; p.areas = [area('School', 1, 1, 63, 27)]; return p;
 }
-const LIST = { home: ['Home', 'Living room, kitchen, hall, toilet, bathroom and bedrooms, 1 router', home], office: ['Office building', '2 floors with stairs and a lift, 11 access points', office], school: ['School', 'Classrooms, main hall, gym and library, 11 access points', school] };
-const api = { LIST, home, office, school };
+/** Kleine bar met pooltafels voor de rondleiding: een plattegrond die stap voor stap wordt ingevuld. Tafels: [x, y, breedte, hoogte]. */
+const BAR = { name: 'Bar with pool tables', w: 18, h: 13, area: [[1, 1], [17, 1], [17, 12], [1, 12]], tables: [[2.5, 2.6, 2.6, 1.4], [2.5, 5.7, 2.6, 1.4], [2.5, 8.8, 2.6, 1.4]], round: [[7.3, 3.4], [7.2, 8.6], [9.9, 9.4]], rooms: [['Pool hall', 6.9, 6.2], ['Kitchen', 14.5, 3.1], ['Storage', 14.5, 6.4], ['Toilets', 14.5, 8.7], ['Toilets', 14.5, 11]],
+  walls: [...H('buiten', 1, 1, 17, win([2, 5], [7, 10], [13.5, 15.5])), ...H('buiten', 12, 1, 17, [...win([2, 6]), 8]), ...V('buiten', 1, 1, 12, win([3, 6], [8, 10.5])), ...V('buiten', 17, 1, 12), ...V('steen', 12, 1, 12, [2.5, 5.8, 8, 10.4]), ...H('gips', 5, 12, 17), ...H('gips', 7.5, 12, 17), ...H('steen', 9.75, 12, 17)] };
+const LIST = { home: ['Home', 'Living room, kitchen, hall, toilet, bathroom and bedrooms, 1 router', home], office: ['Office building', '2 floors with stairs and a lift, 15 access points', office], school: ['School', 'Classrooms, main hall, gym and library, 11 access points', school] };
+const api = { BAR, LIST, home, office, school };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RoamTemplates = api;
 })(typeof self !== 'undefined' ? self : this);

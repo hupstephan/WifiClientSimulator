@@ -6,20 +6,20 @@
 
 const BANDS = ['2.4', '5', '6'];
 const WALLS = {
-  buiten: { name: 'Outer wall',         db: { '2.4': 12, '5': 18, '6': 22 } },
+  buiten: { name: 'Outer wall',         db: { '2.4': 14, '5': 21, '6': 26 } },
   gips:   { name: 'Inner wall, drywall',   db: { '2.4': 3,  '5': 4,  '6': 5 } },
-  steen:  { name: 'Inner wall, brick',  db: { '2.4': 6,  '5': 10, '6': 12 } },
-  beton:  { name: 'Concrete or lift',      db: { '2.4': 12, '5': 20, '6': 24 } },
-  glas:   { name: 'Plain glass',        db: { '2.4': 3,  '5': 6,  '6': 7 } },
-  hr:     { name: 'Low-E coated glass', db: { '2.4': 15, '5': 25, '6': 28 } },
-  deur:   { name: 'Door',               db: { '2.4': 3,  '5': 4,  '6': 5 }, pass: true }
+  steen:  { name: 'Inner wall, brick',  db: { '2.4': 8,  '5': 12, '6': 15 } },
+  beton:  { name: 'Concrete or lift',      db: { '2.4': 15, '5': 26, '6': 30 } },
+  glas:   { name: 'Plain glass',        db: { '2.4': 3,  '5': 5,  '6': 6 } },
+  hr:     { name: 'Low-E coated glass', db: { '2.4': 23, '5': 27, '6': 30 } },
+  deur:   { name: 'Door',               db: { '2.4': 3,  '5': 4,  '6': 6 }, pass: true }
 };
 /** Demping van een muur: eigen waarde van deze muur, anders die van het project, anders de standaard. */
 const wallDb = (p, w, band) => w.db?.[band] ?? p.mat?.[w.type]?.[band] ?? WALLS[w.type].db[band];
 // Demping per vloer tussen twee verdiepingen
 const SLABS = {
-  beton: { name: 'Concrete slab', db: { '2.4': 15, '5': 20, '6': 23 } },
-  hout:  { name: 'Wooden floor', db: { '2.4': 8, '5': 11, '6': 13 } }
+  beton: { name: 'Concrete slab', db: { '2.4': 14, '5': 19, '6': 22 } },
+  hout:  { name: 'Wooden floor', db: { '2.4': 5, '5': 7, '6': 9 } }
 };
 const LIFT = { '2.4': 12, '5': 20, '6': 24 }; // extra demping in de liftcabine
 const DEVICES = {
@@ -61,7 +61,7 @@ const BEACON_LOSS = 5; // zoveel seconden zonder leesbare beacons voordat een cl
 const HOLD = -88; // boven een gemiddelde van -85 valt een client nooit weg; de marge van 3 dB vangt het schommelen van het signaal op
 const lostAt = r => Math.min(HOLD, MIN_SIGNAL[r.min]);
 const LAST_RESORT = 10; // zoveel dB onder de drempel neemt een client ook een AP dat zelf niet boven de drempel zit
-const DELAY_WEIGHT = { VO: 0.3, VI: 0.5, BE: 1 };
+const DELAY_WEIGHT = { VO: 0.1, VI: 0.5, BE: 1 }; // CableLabs 2024, druk kanaal: spraak houdt bijna geen extra vertraging over, video ongeveer de helft
 // Per MCS: [bits per subcarrier inclusief codering, benodigde SNR in dB]
 const MCS = [[0.5,2],[1,5],[1.5,9],[2,11],[3,15],[4,18],[4.5,20],[5,25],[6,29],[20/3,31],[7.5,34],[25/3,37],[9,40],[10,43]];
 const TONES = { he: { 20: 234, 40: 468, 80: 980, 160: 1960, 320: 3920 }, ac: { 20: 52, 40: 108, 80: 234, 160: 468, 320: 468 } }; // data-subcarriers
@@ -70,7 +70,10 @@ const GIS = ['0.4', '0.8', '1.6', '3.2'];
 /** Welk guard interval een client echt gebruikt: 0,4 bestaat alleen voor Wi-Fi 4/5, 1,6 en 3,2 alleen vanaf Wi-Fi 6. */
 const giFor = (gen, gi) => gen >= 6 ? Math.max(0.8, +gi) : Math.min(0.8, +gi);
 // Vaste tijd per zendbeurt in µs: wachten (AIFS + gemiddelde backoff), daarna preamble, SIFS en block ack
-const WAIT = { VO: 38, VI: 66, BE: 100 }, FRAME = 92;
+// WMM (EDCA): SIFS 16 + AIFSN x 9 + halve CWmin x 9. AIFSN 2/2/3 en CWmin 3/7/15; het AP zelf mag bij spraak en video één slot eerder, dit is het gemiddelde. Zonder WMM wacht alles even lang (DCF: 34 + 67).
+const WAIT = { VO: 43, VI: 61, BE: 110 }, DCF = 102, FRAME = 92, TXOP = { VO: 1504, VI: 3008, BE: 4000 };
+const BREAK = 10; // tot hier vrije ruimte (20 dB per factor 10), daarna de ingestelde exponent: de opbouw van het IEEE TGax-model voor kantoren
+const spread = (d, n) => 20 * Math.log10(Math.min(d, BREAK)) + 10 * n * Math.log10(Math.max(d, BREAK) / BREAK);
 const RU_USERS = { 20: 4, 40: 6, 80: 8, 160: 8, 320: 8 };
 const RT_CAP = { VO: 0.1, VI: 0.3 }; // spraak en video verlagen hun kwaliteit voordat ze meer zendtijd nemen
 const MIN_SIGNAL = { 1: -90, 2: -89, 5.5: -88, 6: -86, 9: -85, 11: -85, 12: -83, 18: -81, 24: -78, 36: -74, 48: -70, 54: -68 }; // zwakste signaal bij de laagste toegestane snelheid
@@ -133,12 +136,28 @@ function crosses(ax, ay, bx, by, w) {
   return t >= 0 && t <= 1 && u >= 0 && u <= 1;
 }
 
+/** Demping van alle muren tussen twee punten op één verdieping. */
+function between(p, f, ax, ay, x, y, band, open) {
+  let walls = 0; for (const w of p.walls) if ((w.f || 0) === f && !open?.has(w) && crosses(ax, ay, x, y, w)) walls += wallDb(p, w, band); return walls;
+}
+/** Verlies (dB) als het signaal via een open deur om de rand heen buigt (ITU-R P.526, scherpe rand). Oneindig als dat niets oplevert ten opzichte van max. */
+function around(p, r, x, y, w, max, open, leg = []) { // leg: onthoudt het stuk van het AP naar de deur
+  const L = Math.hypot(w.x2 - w.x1, w.y2 - w.y1) || 1, m = Math.min(.45, .05 / L), ax = r.ap.x, ay = r.ap.y; let best = Infinity;
+  for (const t of [m, 1 - m]) {
+    const ex = w.x1 + (w.x2 - w.x1) * t, ey = w.y1 + (w.y2 - w.y1) * t, d1 = Math.max(.3, Math.hypot(ex - ax, ey - ay)), d2 = Math.max(.3, Math.hypot(x - ex, y - ey));
+    const dot = ((ex - ax) * (x - ex) + (ey - ay) * (y - ey)) / (d1 * d2); if (dot <= 0) continue; const v = Math.acos(Math.min(1, dot)) * Math.sqrt(2 * d1 * d2 / (299.8 / r.freq * (d1 + d2))) - .1, bend = 6.9 + 20 * Math.log10(Math.sqrt(v * v + 1) + v);
+    if (bend >= Math.min(max, best)) continue; const f = r.ap.f || 0, a = leg[t === m ? 0 : 1] ??= between(p, f, ax, ay, ex, ey, r.band, open); if (bend + a >= Math.min(max, best)) continue; const all = bend + a + between(p, f, ex, ey, x, y, r.band, open); if (all < Math.min(max, best)) best = all;
+  }
+  return best;
+}
 /** Linkbudget van radio naar punt, met alle tussenstappen zodat de UI ze kan tonen. */
+/** Hoogte waarop het AP echt hangt. Ligt er nog een verdieping boven, dan kan het niet door dat plafond; op de bovenste (of enige) verdieping is de hoogte vrij, voor hoge hallen. */
+const hang = (p, a) => { const H = p.net.H || 3.5, h = a.h || 2.7; return (a.f || 0) >= (p.floors?.length || 1) - 1 ? h : Math.min(h, H - 0.01); };
 function link(p, r, x, y, z = r.ap.f || 0, open = null) { // z = verdieping van de ontvanger, met breuk op de trap
-  const H = p.net.H || 3.5, af = r.ap.f || 0, uf = Math.floor(z + 1e-6), za = af * H + Math.min(r.ap.h || 2.7, H - 0.01), zu = z * H + 1.1;
+  const H = p.net.H || 3.5, af = r.ap.f || 0, uf = Math.floor(z + 1e-6), za = af * H + hang(p, r.ap), zu = z * H + 1.1;
   const d = Math.max(1, Math.hypot(x - r.ap.x, y - r.ap.y, za - zu)), floors = Math.abs(af - uf), slab = floors * SLABS[p.net.slab || 'beton'].db[r.band];
-  const fspl1 = 20 * Math.log10(r.freq) - 27.55, dist = 10 * p.net.n * Math.log10(d);
-  let walls = 0, count = 0;
+  const fspl1 = 20 * Math.log10(r.freq) - 27.55, dist = spread(d, p.net.n);
+  let walls = 0, count = 0, bend = 0;
   // Per verdieping telt alleen het stuk van de lijn dat door die verdieping gaat.
   const lo = Math.min(af, uf), hi = Math.max(af, uf), at = h => Math.max(0, Math.min(1, (h - za) / (zu - za || 1e-9)));
   if (!floors) { // veruit het vaakst: alles op één verdieping, daarom zonder tussenstappen
@@ -148,12 +167,13 @@ function link(p, r, x, y, z = r.ap.f || 0, open = null) { // z = verdieping van 
       const X = X2 - X1, Y = Y2 - Y1, D = rx * Y - ry * X; if (Math.abs(D) < 1e-9) continue; const qx = X1 - ax, qy = Y1 - ay, t = (qx * Y - qy * X) / D; if (t < 0 || t > 1) continue; const u = (qx * ry - qy * rx) / D; if (u < 0 || u > 1 || open?.has(w)) continue;
       walls += wallDb(p, w, r.band); count++;
     }
+    if (open?.size && walls > 6) for (const w of open) if ((w.f || 0) === af) { const v = around(p, r, x, y, w, walls, open); if (v < walls) { walls = v; bend = 1; } }
   } else for (const w of p.walls) {
     const k = w.f || 0; if (k < lo || k > hi || open?.has(w)) continue; let a = 0, b = 1;
     if (floors) { const s = at(k * H), e = at((k + 1) * H); a = k === af ? 0 : Math.min(s, e); b = k === uf ? 1 : Math.max(s, e); }
     const X = x - r.ap.x, Y = y - r.ap.y; if (crosses(r.ap.x + X * a, r.ap.y + Y * a, r.ap.x + X * b, r.ap.y + Y * b, w)) { walls += wallDb(p, w, r.band); count++; }
   }
-  return { d, fspl1, dist, walls, count, slab, floors, rssi: r.tx + r.gain - fspl1 - dist - walls - slab };
+  return { d, fspl1, dist, walls, count, bend, slab, floors, rssi: r.tx + r.gain - fspl1 - dist - walls - slab };
 }
 const noise = width => -174 + 10 * Math.log10(width * 1e6) + 7;
 
@@ -172,10 +192,10 @@ function phyRate(snr, width, nss, gen, gi = 0.8, tau = 50) {
   return best;
 }
 /** Zendtijd van een stroom als deel van 1: [data, overhead]. ofdma = aantal clients dat een zendbeurt kan delen. */
-function airtime(mbps, rate, a, group = 1, mu = 1) {
+function airtime(mbps, rate, a, group = 1, mu = 1, wmm = true) {
   if (!mbps) return [0, 0];
-  const R = Math.max(rate, 6), agg = Math.max(1, Math.min(a.agg, Math.floor(4000 * R / (a.size * 8)))), bits = a.size * 8 * agg, n = mbps / bits;
-  let data = bits / R, over = WAIT[a.ac] + FRAME;
+  const R = Math.max(rate, 6), agg = Math.max(1, Math.min(a.agg, Math.floor((wmm ? TXOP[a.ac] : 4000) * R / (a.size * 8)))), bits = a.size * 8 * agg, n = mbps / bits;
+  let data = bits / R, over = (wmm ? WAIT[a.ac] : DCF) + FRAME;
   const shared = (over + 50) / group; // 50 µs extra voor triggerframes en verdeling
   if (group > 1 && shared + data * 1.05 < over + data / mu) { over = shared; data *= 1.05; } else data /= mu;
   return [n * data, n * over];
@@ -188,12 +208,12 @@ function mos(oneWayMs, loss) {
 }
 
 /** Duur van de onderbreking bij een roam, uitgesplitst in stappen (ms). */
-function roamSteps(net, ft) {
+function roamSteps(net, ft, known = false) { // known: hier eerder geweest en sleutelcache aan, dan geen 802.1X
   if (ft) return [['FT authentication and reassociation', 30]];
   const s = [['Authentication and reassociation', 15]];
   if (net.sec === 'sae') s.push(['SAE exchange (WPA3)', 45]);
-  if (net.sec === 'dot1x') s.push([`802.1X/EAP: 9 round trips to RADIUS (${net.radius} ms)`, 9 * net.radius], ['Process certificate and keys', 60]);
-  s.push(['4-way handshake', 25]);
+  if (net.sec === 'dot1x' && known) s.push(['Key still known (PMK caching), no 802.1X', 0]); else if (net.sec === 'dot1x') s.push([`802.1X/EAP: 9 round trips to RADIUS (${net.radius} ms)`, 9 * net.radius], ['Process certificate and keys', 60]);
+  s.push(['4-way handshake', 20]);
   return s;
 }
 
@@ -301,7 +321,9 @@ function inside(p, f, size = 0.5) {
   return cells;
 }
 /** Rooster waarop mensen lopen: alleen in het gebied, en zonder gebied alleen binnen het gebouw. */
-function walkGrid(p, f) { const g = new Grid(p, f), ok = new Uint8Array(g.w * g.h); for (const c of inside(p, f)) ok[g.at(c.x, c.y)] = 1; return ok.includes(0) ? new Grid(p, f, ok) : g; }
+/** Zo ver blijven lopers van een uitgesloten stuk, zoals een pooltafel: iemand is breder dan een punt. */
+const BODY = 0.25;
+function walkGrid(p, f) { const g = new Grid(p, f), ok = new Uint8Array(g.w * g.h), no = (p.areas || []).filter(a => a.kind === 'uit' && (a.f || 0) === f), hits = c => no.some(a => a.pts.some((q, i) => { const n = a.pts[(i + 1) % a.pts.length], X = n.x - q.x, Y = n.y - q.y, t = Math.max(0, Math.min(1, ((c.x - q.x) * X + (c.y - q.y) * Y) / (X * X + Y * Y || 1))); return Math.hypot(c.x - q.x - t * X, c.y - q.y - t * Y) < BODY; })); for (const c of inside(p, f)) if (!hits(c)) ok[g.at(c.x, c.y)] = 1; return ok.includes(0) ? new Grid(p, f, ok) : g; }
 /** Herkent een deur aan zijn plek, ook als er daarna muren bijkomen of verdwijnen. */
 const doorKey = w => [w.f || 0, w.x1, w.y1, w.x2, w.y2].join();
 class Sim {
@@ -343,7 +365,7 @@ class Sim {
   reach(from, to) { return from === to || !hasArea(this.p, from) || hasArea(this.p, to); }
   areaOf(s) { if (s.ax !== s.x || s.ay !== s.y || s.az !== s.z) { s.ax = s.x; s.ay = s.y; s.az = s.z; s.area = areaAt(this.p, Math.round(s.z), s.x, s.y); } return s.area; }
   /** Wanneer dit apparaat een nieuw AP zoekt: volgens het gebied, en anders volgens het soort apparaat. */
-  rule(s) { const q = roamRule(this.p, s.u), a = this.areaOf(s)?.req; return { trigger: a?.trigger ?? q.trigger, diff: a?.diff ?? q.diff }; }
+  rule(s) { const q = roamRule(this.p, s.u), a = this.areaOf(s)?.req; const own = a?.diff ?? s.u.diff ?? this.p.dev?.[s.u.device]?.diff, rest = /^(phone|tablet)$/.test(s.u.device) && /^(idle|bg)$/.test(s.activity) ? 12 : 0; return { trigger: a?.trigger ?? q.trigger, diff: own ?? Math.max(q.diff, rest) }; } // iPhone en iPad: 8 dB tijdens gebruik, 12 dB in rust (Apple)
   /** Het gebied is veranderd: iedereen kiest een nieuwe route daarbinnen. */
   bounds() { this.grids = (this.p.floors || [0]).map((_, i) => walkGrid(this.p, i)); for (const s of this.users) if (!Number.isInteger(s.z) && s.path[0]?.climb) s.path = [s.path[0]]; else this.halt(s); this.place(); }
   halt(s) { s.path = []; s.lift = false; s.z = Math.max(0, Math.min(this.grids.length - 1, Math.round(s.z))); }
@@ -371,16 +393,18 @@ class Sim {
   }
   score(s, i) { const r = this.radios[i]; return s.sig[i] + (r.band === '2.4' ? -8 : r.band === '6' ? 2 : 0) - (r.twin ? 8 * ((r.clients + 1) / (r.clients + r.twin.clients + 2) - 0.5) : 0); } // dubbele radio: AP verdeelt de clients
   /** Een AP kan een nieuwe client weigeren: te zwak (probe suppression) of beter af op 5 of 6 GHz (band steering). */
-  accepts(s, r, i) { return devOf(s.u).bands.includes(r.band) && s.sig[i] > MIN_SIGNAL[r.min] + 3 && r.clients < r.max && !(r.probe && s.sig[i] + 94 < r.probe); }
+  /** Banden die dit apparaat hier kan gebruiken. 6 GHz bestaat alleen met WPA3 of Enterprise, dus niet met WPA2-PSK. */
+  bandsOf(s) { const b = devOf(s.u).bands; return this.p.net.sec === 'psk' ? b.filter(q => q !== '6') : b; }
+  accepts(s, r, i) { return this.bandsOf(s).includes(r.band) && s.sig[i] > MIN_SIGNAL[r.min] + 3 && r.clients < r.max && !(r.probe && s.sig[i] + 94 < r.probe); }
   refuses(s, r, i, lb = true) {
     if (r.probe && s.sig[i] + 94 < r.probe) return true;
     // Load balancing: een vol AP weigert nieuwe clients die ook bij een rustiger AP terechtkunnen. Wie al moet roamen, wordt niet geweigerd.
     if (lb && r.lb && !s.radio && this.radios.some((o, j) => o.ap !== r.ap && o.band !== '2.4' && s.sig[j] > -70 && this.accepts(s, o, j) && (o.clients + 2 < r.clients * 0.75 || r.util > 0.6 && o.util < r.util - 0.25))) return true;
-    return r.steer && r.band === '2.4' && this.radios.some((o, j) => o.ap === r.ap && o.band !== '2.4' && devOf(s.u).bands.includes(o.band) && s.sig[j] > -75);
+    return r.steer && r.band === '2.4' && this.radios.some((o, j) => o.ap === r.ap && o.band !== '2.4' && this.bandsOf(s).includes(o.band) && s.sig[j] > -75);
   }
   best(s, fits, need) { let b = this.pick(s, fits, true); if (b < 0 && !s.radio) b = this.pick(s, fits, false); if (b < 0 && (need || !s.radio)) b = this.pick(s, fits, false, true); return b; } // zonder verbinding, of met een te zwak signaal, is een zwak AP beter dan niets
   pick(s, fits, lb, any) {
-    let b = -1; const ok = devOf(s.u).bands;
+    let b = -1; const ok = this.bandsOf(s);
     this.radios.forEach((r, i) => { if (ok.includes(r.band) && s.sig[i] > (any ? lostAt(r) : MIN_SIGNAL[r.min] + 3) && (r === s.radio || r.clients < r.max && !this.refuses(s, r, i, lb)) && (!fits || fits(r, i)) && (b < 0 || this.score(s, i) > this.score(s, b))) b = i; });
     return b;
   }
@@ -441,9 +465,9 @@ class Sim {
   }
   log(e) { e.t = this.t; this.events.push(e); if (this.events.length > 4000) this.events.shift(); }
   roam(s, to, why) {
-    const dev = devOf(s.u), ft = dev.ft && s.radio.r11 && to.r11, steps = roamSteps(this.p.net, ft), sig = s.sig[this.radios.indexOf(to)];
+    const dev = devOf(s.u), ft = dev.ft && s.radio.r11 && to.r11, known = !!this.p.net.pmk && !!s.keys?.has(to.ap.id), steps = roamSteps(this.p.net, ft, known), sig = s.sig[this.radios.indexOf(to)];
     steps.push(['Waiting time and retransmissions', Math.round(3 + s.air() * 12 + (sig < -75 ? 40 : 0))]);
-    const ms = steps.reduce((a, b) => a + b[1], 0);
+    (s.keys ??= new Set([s.radio.ap.id])).add(to.ap.id); const ms = steps.reduce((a, b) => a + b[1], 0);
     const e = { type: 'roam', who: s.u.id, name: s.u.name, from: s.radio.id, to: to.id, ms, steps, ft, why, scan: s.scanMs, x: s.x, y: s.y, f: Math.round(s.z), call: !!ACTS[s.activity].call };
     s.st.roams.push(e); this.log(e); s.state = 'roam'; s.target = to; s.rem = ms / 1000; s.lastRoam = e; if (ms > 150) this.recAt = this.t; // trage roam altijd in de opname
   }
@@ -464,10 +488,10 @@ class Sim {
     const weak = s.ew < MIN_SIGNAL[s.radio.min]; s.deaf = s.ew < lostAt(s.radio) ? (s.deaf || 0) + dt : Math.max(0, (s.deaf || 0) - 2 * dt); if (weak) { const soon = t + 0.1 + 0.3 * s.air(); if (s.state === 'on') { s.scanMs = Math.round((soon - t) * 1000); s.scanEnd = soon; s.state = 'scan'; } else if (s.scanEnd > t + 0.4) s.scanEnd = soon; }
     if (s.deaf >= BEACON_LOSS) { s.deaf = 0; s.st.drops++; s.dropAt = this.t; this.log({ type: 'drop', who: s.u.id, name: s.u.name, from: s.radio.id, x: s.x, y: s.y, f: Math.round(s.z) }); s.state = 'off'; s.k11 = s.radio.k11; s.radio = null; return 1; }
     if (s.state === 'on') {
-      if (s.ew < trig && t >= s.nextScan) { s.scanMs = Math.round(((s.radio.k11 ? 150 : 1300) + s.air() * (s.radio.k11 ? 150 : 900)) * (s.ew < -76 ? 0.4 : 1)); // bij snel wegvallend signaal scant een client gerichter
+      if (s.ew < trig && t >= s.nextScan) { s.scanMs = Math.round(((s.radio.k11 ? 150 : 1500) + s.air() * (s.radio.k11 ? 400 : 1500)) * (s.ew < -76 ? 0.4 : 1)); // bij snel wegvallend signaal scant een client gerichter
          s.scanEnd = t + s.scanMs / 1000; s.state = 'scan'; }
       else if (s.radio.v11 && t - s.since > 8 && t >= s.steerAt && s.radio.util > 0.6) { // 802.11v: druk AP stuurt client weg
-        s.steerAt = t + 30; const ok = dev.bands; let b = null;
+        s.steerAt = t + 30; const ok = this.bandsOf(s); let b = null;
         this.radios.forEach((r, j) => { if (r !== s.radio && ok.includes(r.band) && s.sig[j] > -67 && !s.path.length && r.clients < r.max && r.util < s.radio.util - 0.25 && (!b || r.util < b.util)) b = r; });
         if (b) { s.scanMs = 0; this.roam(s, b, '802.11v: AP was too busy'); }
       }
@@ -494,7 +518,7 @@ class Sim {
       const retry = Math.min(0.9, 0.05 + 0.35 / (1 + Math.exp((worst - 10) / 2)) + 0.1 * Math.min(1, r.util)), on = s.burst && s.state !== 'roam' ? 1 : 0, he = gen >= 6;
       if (on && he && a !== ACTS.idle) r.act++;
       const mu = r.mu && r.nss > 2 && on && gen >= 5 && a.agg >= 16 && snr > 28 && !s.path.length; if (mu) r.muN++;
-      const D = airtime(on * a.down, dl.rate, a, r.ofdma && he ? r.group : 1, mu ? r.muGain : 1), U = airtime(on * a.up, ul.rate, a, r.ofdma && he ? r.group : 1);
+      const D = airtime(on * a.down, dl.rate, a, r.ofdma && he ? r.group : 1, mu ? r.muGain : 1, p.net.wmm), U = airtime(on * a.up, ul.rate, a, r.ofdma && he ? r.group : 1, 1, p.net.wmm);
       const cap = a.ac === 'BE' ? Math.min(1, 0.8 / Math.max(1e-9, (D[0] + D[1] + U[0] + U[1]) * (1 + retry))) : Math.min(1, RT_CAP[a.ac] / Math.max(1e-9, (D[0] + D[1] + U[0] + U[1]) * (1 + retry))); // TCP past zich aan
       const data = (D[0] + U[0]) * cap, over = (D[1] + U[1]) * cap; s.need = (data + over) * (1 + retry); s.parts = [data, over, (data + over) * retry]; s.mbps = on * (a.down + a.up) * cap;
       if (a.ac === 'BE') { r.be += s.need; if (on && a !== ACTS.idle) r.nBE++; } else r.rt += s.need;
@@ -504,11 +528,11 @@ class Sim {
       r.mgmt = r.ssid * 12 * (20 + 2400 / r.min) * 1e-6; r.ext = (r.band === '2.4' ? p.net.ext24 : p.net.ext5) / 100; r.other = r.hear.reduce((a, o) => a + o.own, 0);
       r.avail = Math.max(0.04, 0.95 - r.rt - r.mgmt - r.ext - r.other); r.scale = r.be > r.avail ? r.avail / r.be : 1; r.over1 = r.rt + r.be + r.mgmt + r.ext + r.other; r.hard = r.rt + r.mgmt + r.ext + r.other;
     }
-    for (const s of this.users) if (s.radio) { const k = s.a.ac === 'BE' ? s.radio.scale : 1; for (let i = 0; i < 3; i++) s.radio.sum[i] += s.parts[i] * k; s.radio.st.mb += s.mbps * k * dt; s.use = (s.parts[0] + s.parts[1] + s.parts[2]) * k; } else s.use = 0;
+    for (const s of this.users) if (s.radio) { const k = s.a.ac === 'BE' ? s.radio.scale : 1; for (let i = 0; i < 3; i++) s.radio.sum[i] += s.parts[i] * k; s.radio.st.mb += s.mbps * k * dt; s.radio.sum[3] = (s.radio.sum[3] || 0) + s.mbps * k; s.use = (s.parts[0] + s.parts[1] + s.parts[2]) * k; } else s.use = 0;
     for (const s of this.users) s.share = (s.share || 0) + (Math.min(1, s.use) - (s.share || 0)) * Math.min(1, dt); // eigen zendtijd, over ongeveer 1 s gemiddeld
     const f = Math.min(1, dt / 0.5);
     for (const r of this.radios) {
-      const A = r.air; A.data += (r.sum[0] - A.data) * f; A.over += (r.sum[1] - A.over) * f; A.retry += (r.sum[2] - A.retry) * f; A.mgmt = r.mgmt; r.own = A.data + A.over + A.retry + A.mgmt;
+      const A = r.air; A.data += (r.sum[0] - A.data) * f; A.over += (r.sum[1] - A.over) * f; A.retry += (r.sum[2] - A.retry) * f; A.mgmt = r.mgmt; r.own = A.data + A.over + A.retry + A.mgmt; r.now = (r.now || 0) + ((r.sum[3] || 0) - (r.now || 0)) * f;
       const g = 1 + Math.max(0, r.act - 1) * Math.min(0.6, 0.1 + 0.7 * r.util), k = Math.min(Math.floor(r.nss / 2), r.muN);
       r.group += (Math.min(RU_USERS[r.width], g) - r.group) * f; r.muGain += ((k > 1 ? Math.min(1.6, 1 + 0.35 * (k - 1)) : 1) - r.muGain) * f;
     }
@@ -551,11 +575,11 @@ class Sim {
     if (m.rssi < -72) return 'zwak'; if (m.inter > 6) return 'storing'; if (this.p.net.wan > 100) return 'wan'; return m.rssi < -67 ? 'zwak' : 'overig';
   }
   record() {
-    const U = this.users, u = new Float32Array(U.length * FIELDS.length), r = new Float32Array(this.radios.length * 7);
+    const U = this.users, u = new Float32Array(U.length * FIELDS.length), r = new Float32Array(this.radios.length * RF);
     const ids = this.ids && this.ids.length === U.length && this.ids.every((v, i) => v === U[i].u.id) ? this.ids : this.ids = U.map(s => s.u.id), rid = this.rid && this.rid.length === this.radios.length && this.rid.every((v, i) => v === this.radios[i].id) ? this.rid : this.rid = this.radios.map(q => q.id);
     U.forEach((s, i) => { const m = s.m, on = s.radio && m.rtt != null, v = [s.x, s.y, s.z, STATES.indexOf(s.state), this.radios.indexOf(s.radio), ACT_KEYS.indexOf(s.activity), on ? m.rssi : NaN, on ? m.snr : NaN, on ? m.dl.rate : NaN, on ? m.rtt : NaN, m.loss, m.mos, m.score, on ? m.util : NaN, on ? m.retry : NaN, on ? m.web : NaN, WHY_KEYS.indexOf(m.why), on ? m.noise : NaN, s.share || 0]; u.set(v, i * FIELDS.length); s.ag = tally(s.ag, k => v[FIELDS.indexOf(k)], this.t); });
     for (const q of this.radios) if (q.util > (this.peak?.v || 0)) this.peak = { v: q.util, ap: q.ap.id, band: q.band, t: this.t };
-    this.radios.forEach((q, i) => r.set([q.air.data, q.air.over, q.air.retry, q.air.mgmt, q.other, q.ext, q.clients], i * 7));
+    this.radios.forEach((q, i) => r.set([q.air.data, q.air.over, q.air.retry, q.air.mgmt, q.other, q.ext, q.clients, q.now || 0], i * RF));
     this.frames.push({ t: this.t, ids, rid, u, r, open: [...this.open].map(doorKey) });
     const max = Math.max(240, Math.min(3600, Math.floor(6e6 / (u.length + r.length + 1)))); if (this.frames.length > max) this.frames.shift();
   }
@@ -602,6 +626,7 @@ function audit(p) {
 /** Een scenario zonder beeld doorrekenen, voor vergelijkingen en tests. */
 function run(project, seconds, seed) { const s = new Sim(JSON.parse(JSON.stringify(project)), seed); for (let i = 0; i < seconds * 10; i++) s.step(0.1); return s; }
 
-const api = { ANT, antOf, seeOf, seen, tally, PSC, profOf, roamOf, setRoam, WIFI, devOf, wifiOf, areaAt, REQ, AREA_REQ, BASE_REQ, reqOf, judge, inside, thin, walkGrid, GENS, maxWidth, maxNss, has6, fitGen, phyGen, inPoly, inArea, hasArea, doorKey, rateFor, roamRule, LAST_RESORT, BANDS, WALLS, wallDb, WHY, FIELDS, STATES, ACT_KEYS, WHY_KEYS, FEATURES, GIS, MCS, giFor, MIN_SIGNAL, crosses, SLABS, LIFT, DEVICES, ACTS, CHANNELS, WIDTHS, CCA, Sim, Grid, link, noise, phyRate, airtime, mos, roamSteps, radiosOf, spectrum, overlaps, audit, run };
+const RF = 8; // velden per radio in de opname: data, overhead, opnieuw, beacons, andere AP's, buren, clients, Mbps
+const api = { around, crosses, spread, RF, hang, ANT, antOf, seeOf, seen, tally, PSC, profOf, roamOf, setRoam, WIFI, devOf, wifiOf, areaAt, REQ, AREA_REQ, BASE_REQ, reqOf, judge, inside, thin, walkGrid, GENS, maxWidth, maxNss, has6, fitGen, phyGen, inPoly, inArea, hasArea, doorKey, rateFor, roamRule, LAST_RESORT, BANDS, WALLS, wallDb, WHY, FIELDS, STATES, ACT_KEYS, WHY_KEYS, FEATURES, GIS, MCS, giFor, MIN_SIGNAL, crosses, SLABS, LIFT, DEVICES, ACTS, CHANNELS, WIDTHS, CCA, Sim, Grid, link, noise, phyRate, airtime, mos, roamSteps, radiosOf, spectrum, overlaps, audit, run };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Roam = api;
 })(typeof self !== 'undefined' ? self : this);
