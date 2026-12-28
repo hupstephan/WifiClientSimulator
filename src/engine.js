@@ -38,6 +38,7 @@ const ACTS = {
   voip:  { name: 'Phone call',       up: 0.08, down: 0.08, size: 200,  agg: 1,  ac: 'VO', duty: 1, call: true },
   mail:  { name: 'Email',            up: 2,    down: 6,    size: 1400, agg: 16, ac: 'BE', duty: 0.1 },
   web:   { name: 'Web browsing',        up: 0.5,  down: 15,   size: 1400, agg: 16, ac: 'BE', duty: 0.2 },
+  stream: { name: 'Video streaming',  up: 0.1,  down: 8,    size: 1500, agg: 32, ac: 'VI', duty: 0.7 },
   file:  { name: 'Download a large file', up: 1, down: 80, size: 1500, agg: 32, ac: 'BE', duty: 1 },
   idle:  { name: 'Nothing, standby', up: 0.01, down: 0.01, size: 300, agg: 1,  ac: 'BE', duty: 1 }
 };

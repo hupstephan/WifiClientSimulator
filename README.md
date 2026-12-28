@@ -15,6 +15,7 @@ Most Wi-Fi planning tools show you coverage. WifiClientSimulator also shows what
 
 ## What you can do
 
+- **Start with a template**: a home, a two-floor office building or a school, with walls, doors, access points and clients
 - **Load your own floor plan** (PNG, JPG or PDF), with several floors, and let the simulator recognize the walls
 - **Place access points** yourself or automatically, with profiles for Wi-Fi 4, 5, 6, 6E and 7
 - **Add clients** such as laptops, tablets and smartphones that walk around or stay put
@@ -34,6 +35,8 @@ Most Wi-Fi planning tools show you coverage. WifiClientSimulator also shows what
 WifiClientSimulator is free. If it helps you, you can [☕ buy me a coffee on Ko-fi](https://ko-fi.com/stephanhup). It helps me to keep improving it and sharing what I know.
 
 ## How to use it
+
+In a hurry? Choose **Templates** at the top right and pick a home, an office building or a school, then press play.
 
 1. **Project**: upload a floor plan (PNG, JPG or PDF). Add more floors under **Building**.
 2. **Scale** (gear above the map): click two points and enter the real distance. Required after every upload.
@@ -62,6 +65,7 @@ npm test
 | `src/advice.js` | Observations and testable suggestions |
 | `src/detect.js` | Recognizes walls, glass and doors in an image |
 | `src/sample.js` | Sample office, generic AP models and defaults |
+| `src/templates.js` | The home, office building and school templates |
 | `src/app.js` | Map, editing and panels |
 | `test/engine.test.js` | Tests |
 | `docs/MODEL.md` | Formulas, assumptions and limitations (in Dutch) |

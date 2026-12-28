@@ -81,6 +81,17 @@ Alles wat de gebruiker heeft gevraagd, in eigen woorden samengevat. Een aparte c
 34. Clients toevoegen met een knop (nu Auto-add): aantal, apparaten en beweging kiezen, toevoegen, herhalen. Bij handmatig plaatsen blijven de instellingen bewaard en kun je doorklikken op de kaart.
 35. Per apparaat of per soort apparaat kiezen: Wi-Fi 4, 5, 6, 6E of 7.
 36. AP-profielen: nieuwe AP's krijgen het gekozen profiel, en een wijziging in het profiel past alle AP's met dat profiel aan. Functies zoals 802.11r/k/v en PSC staan in het profiel, passend bij de generatie.
+35a. Potlood boven de kaart, naast handje, plusje en tandwiel: opent en sluit rechts het planningsblok. Het blok staat standaard open en verdwijnt alleen als je het zelf sluit; de keuze wordt onthouden. Iets aanklikken op de kaart opent het blok ook.
+35b. Bovenin alleen het totaalbeeld als vijf metertjes (kwaliteit, eisen, responstijd, roaming, drukste AP) met rood, oranje en groen en de gegevens eronder. De losse cijfers staan bij Overview.
+35c. Opzet zoals bij Ekahau, maar wit en fris: tabbladen midden boven, gereedschap erboven, weergave en band in een balk onder de kaart, een lijst met AP's rechts.
+35d. Klik op een client: rechts staat alle informatie van die client. De metertjes boven blijven over iedereen gaan.
+35e. Slepen kiest meerdere clients in een kader; Shift voegt toe. Rechts hun cijfers samen, en activiteit, beweging en Wi-Fi in één keer aan te passen.
+35f. Spatie ingedrukt houden en slepen verschuift de kaart; kort tikken is afspelen of pauze. Rechtsboven op de kaart een navigatieblok met pijlen, plus, min en passend maken.
+35g. Rechtsboven Templates: woning, kantoorpand (2 verdiepingen met trap en lift) en school, met muren, deuren, AP's, clients en namen van ruimtes.
+35h. Onder Show staat "Client band (GHz)", standaard uit. Aan: in elk rondje staat 2, 5 of 6, zodat je ziet hoe de client verbonden is. De kleur blijft groen, oranje of rood.
+35i. Werk je in een template, dan staat dat rechts in de werkbalk boven de kaart, met de naam van het gebouw.
+35j. Uitleg in het planningsblok staat achter een i-icoontje bij het kopje; bij aanwijzen, focus of tikken verschijnt de tekst. Feiten en meldingen blijven zichtbaar.
+35k. Ctrl+klik kiest meerdere AP's (of clients of muren). Rechts staan ze bij elkaar en zijn ze samen aan te passen: profiel, hoogte, radio's, vermogen, breedte, MIMO en laagste snelheid. De kaart toont hun dekking samen.
 36a. Meerdere eigen AP-profielen: nieuw maken per Wi-Fi-versie (bijvoorbeeld Wi-Fi 6), kopiëren en op alle AP's toepassen. Per AP is een ander profiel te kiezen, of een eigen profiel te maken met bijvoorbeeld 8x8 of een extra radio. Zo'n AP houdt zijn profiel als je een profiel op de rest toepast.
 36b. Eigen tabblad Devices voor alles per soort apparaat: antenneverschil, wanneer het een nieuw AP zoekt en de Wi-Fi-versie. AP's, muren/gebied en netwerk hebben subtabbladen, zodat alles op een logische plek staat.
 37. De interface is Engels.
