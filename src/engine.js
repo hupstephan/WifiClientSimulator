@@ -386,7 +386,7 @@ class Sim {
   pair() { const by = new Map(this.users.map(s => [s.u.id, s])); for (const s of this.users) { s.lead = s.u.with ? by.get(s.u.with) || null : null; if (s.lead) this.follow(s); } }
   follow(s) { const l = s.lead; s.x = l.x; s.y = l.y; s.z = l.z; s.path = l.path; s.lift = l.lift; }
   /** Na een bewerking: wie los staat direct verbinden en één tik meten. */
-  settle() { for (const s of this.users) if (!s.radio) { s.sig = []; s.back = 0; this.connect(s); } this.step(0.1); }
+  settle() { for (const s of this.users) if (!s.radio) { s.sig = []; s.back = 0; this.connect(s); } const t = this.t; this.step(0.1); this.t = t; }
   setUsers() { // personen toegevoegd, verwijderd of verplaatst
     const old = new Map(this.users.map(s => [s.u.id, s]));
     this.users = this.p.users.map((u, i) => { const s = old.get(u.id); if (!s) { const n = this.spawn(u, i + 50 + this.p.users.length); this.sense(n, 0); this.connect(n); return n; } s.u = u; return s; }); this.pair(); this.place();

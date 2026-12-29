@@ -107,16 +107,16 @@ function channels(p, { bands = ['2.4', '5', '6'], width = {}, allow } = {}) {
 function autoPlace(p, f, o) {
   /** Evenveel AP's, maar netjes verdeeld: gelijke stukken vloer, midden in een open ruimte, niet vlak bij elkaar en liever niet in een klein kamertje. */
   function spreadOut() {
-    const room = new E.Grid({ ...p, walls: p.walls.map(w => ({ ...w, type: 'beton' })) }, f), area = n && all.length * .25, one = area / chosen.length, out = (p.areas || []).filter(a => a.kind === 'uit' && (a.f || 0) === f), edges = out.flatMap(a => a.pts.map((q, i) => { const z = a.pts[(i + 1) % a.pts.length]; return { x1: q.x, y1: q.y, x2: z.x, y2: z.y }; }));
+    const room = new E.Grid({ ...p, walls: p.walls.map(w => ({ ...w, type: 'beton' })) }, f), area = n && all.length * .25, one = area / (chosen.length + keep.length), out = (p.areas || []).filter(a => a.kind === 'uit' && (a.f || 0) === f), edges = out.flatMap(a => a.pts.map((q, i) => { const z = a.pts[(i + 1) % a.pts.length]; return { x1: q.x, y1: q.y, x2: z.x, y2: z.y }; }));
     const rate = c => { c.free = Math.min(3, gapTo(W, c.x, c.y), gapTo(edges, c.x, c.y)); c.size = room.cells[room.comp[room.at(c.x, c.y)]]?.length * .25 || 0; c.own = 0.6 * (1 - c.free / 3) + 0.6 * Math.max(0, 1 - c.size / one); return c; }; cand.forEach(rate);
-    const low = Math.min(cur.cov, .97), sec = o.second ? Math.min(.82, cur.sec) : 0;
+    const low = Math.min(cur.cov, .985), sec = o.second ? Math.min(.8, cur.sec) : 0;
     /** Per vakje: afstand tot het dichtstbijzijnde AP en de twee sterkste signalen van de rest. Zo is één AP verschuiven snel door te rekenen. */
-    const base = rest => { const d = new Float32Array(n).fill(1e9), x = new Float32Array(n).fill(-999), y = new Float32Array(n).fill(-999); for (const c of rest) for (let i = 0; i < n; i++) { const u = cand[c].x - cells[i].x, w = cand[c].y - cells[i].y, v = S[c][i]; d[i] = Math.min(d[i], u * u + w * w); if (v > x[i]) { y[i] = x[i]; x[i] = v; } else if (v > y[i]) y[i] = v; } let near = 1; rest.forEach((q, i) => { for (let j = 0; j < i; j++) near = Math.min(near, gap(q, rest[j])); }); return { d, x, y, near, rest, own: rest.reduce((t, c) => t + cand[c].own, 0) }; };
+    const base = rest => { const d = Float32Array.from(cells, c => keep.reduce((m, a) => Math.min(m, (a.x - c.x) ** 2 + (a.y - c.y) ** 2), 1e9)), x = X0.slice(), y = Y0.slice(); for (const c of rest) for (let i = 0; i < n; i++) { const u = cand[c].x - cells[i].x, w = cand[c].y - cells[i].y, v = S[c][i]; d[i] = Math.min(d[i], u * u + w * w); if (v > x[i]) { y[i] = x[i]; x[i] = v; } else if (v > y[i]) y[i] = v; } let near = 1; rest.forEach((q, i) => { for (let j = 0; j < i; j++) near = Math.min(near, gap(q, rest[j])); }); return { d, x, y, near, rest, own: rest.reduce((t, c) => t + cand[c].own, 0) }; };
     const gap = (a, b) => Math.hypot(cand[a].x - cand[b].x, cand[a].y - cand[b].y) / Math.sqrt(one);
     const cost = (B, c) => {
       let far = 0, a = 0, b = 0, hole = 0; const X = cand[c].x, Y = cand[c].y, V = S[c]; for (let i = 0; i < n; i++) { const u = X - cells[i].x, w = Y - cells[i].y, v = V[i], q = u * u + w * w, x = B.x[i]; far += q < B.d[i] ? q : B.d[i]; const m = v > x ? v : x; if (m >= o.target) a++; if ((v > x ? x : v > B.y[i] ? v : B.y[i]) >= -75) b++; if (m < -75) hole++; }
-      let near = B.near; for (const r of B.rest) near = Math.min(near, gap(c, r)); const cov = a / n, s = b / n;
-      return { cov, sec: s, v: far / n / one + (B.own + cand[c].own) / chosen.length + .5 * (1 - near) + 2 * (1 - cov) + 20 * Math.max(0, low - cov) + 5 * Math.max(0, sec - s) + 20 * hole / n };
+      let near = B.near; for (const a of keep) near = Math.min(near, Math.hypot(cand[c].x - a.x, cand[c].y - a.y) / Math.sqrt(one)); for (const r of B.rest) near = Math.min(near, gap(c, r)); const cov = a / n, s = b / n;
+      return { cov, sec: s, v: far / n / one + (B.own + cand[c].own) / chosen.length + .5 * (1 - near) + 4 * (1 - cov) + 20 * Math.max(0, low - cov) + 5 * Math.max(0, sec - s) + 20 * hole / n };
     };
     const improve = set => { let v = cost(base(set.slice(1)), set[0]); for (let go = true, k = 0; go && k < 12; k++) { go = false; for (let i = 0; i < set.length; i++) { const B = base(set.filter((_, j) => j !== i)); for (let c = 0; c < cand.length; c++) if (!set.includes(c) && Math.hypot(cand[c].x - cand[set[i]].x, cand[c].y - cand[set[i]].y) < 12) { const q = cost(B, c); if (q.v < v.v - 1e-6) { set = set.slice(); set[i] = c; v = q; go = true; } } } } return { set, v }; };
     const far = s0 => { const s = [s0]; while (s.length < chosen.length) { let b = -1, d = -1e9; cand.forEach((c, i) => { const m = Math.min(...s.map(k => Math.hypot(cand[k].x - c.x, cand[k].y - c.y))) - 6 * c.own; if (!s.includes(i) && m > d) { d = m; b = i; } }); if (b < 0) return chosen.slice(); s.push(b); } return s; };
@@ -124,32 +124,35 @@ function autoPlace(p, f, o) {
     const tries = [chosen.slice(), ...[[0, 0], [1, 0], [0, 1], [1, 1], [.5, .5]].map(([a, b]) => far(nearest(lo[0] + a * (hi[0] - lo[0]), lo[1] + b * (hi[1] - lo[1]))))];
     const best = tries.map(improve).sort((a, b) => a.v.v - b.v.v)[0];
     const zone = (x, y) => room.comp[room.at(x, y)], move = (i, x, y, slack) => { const c = cand[best.set[i]], g = gapTo(W, x, y); if (g < Math.min(1, gapTo(W, c.x, c.y)) || zone(x, y) !== zone(c.x, c.y) || !E.inArea(p, f, x, y)) return false; const q = rate({ x, y, d: g }); cand.push(q); S.push(sig(q)); const v = cost(base(best.set.filter((_, j) => j !== i)), cand.length - 1); if (v.v >= best.v.v + slack) return false; best.set[i] = cand.length - 1; best.v = v; return true; };
-    for (let step = 1, k = 0; k < 6; k++) { // fijn bijschuiven, met minstens 1 m tot de muur waar dat kan
+    for (let step = 1, k = 0; k < 16; k++) { // fijn bijschuiven, met minstens 1 m tot de muur waar dat kan
       let go = false; for (let i = 0; i < best.set.length; i++) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = cand[best.set[i]]; if (move(i, c.x + a * step, c.y + b * step, -1e-4)) go = true; }
-      if (!go) { if (step < .4) break; step /= 2; }
+      if (!go) { if (step < .3) break; step /= 2; }
     }
     for (const k of ['x', 'y']) for (let i = 0; i < best.set.length; i++) for (let j = 0; j < i; j++) { // bijna op een rij in dezelfde ruimte: maak er een rechte rij van
-      const a = cand[best.set[i]], b = cand[best.set[j]], d = Math.abs(a[k] - b[k]); if (!d || d > 2.5 || zone(a.x, a.y) !== zone(b.x, b.y)) continue; const old = { set: best.set.slice(), v: best.v }, m = (a[k] + b[k]) / 2, to = q => k === 'x' ? [m, q.y] : [q.x, m];
+      const a = cand[best.set[i]], b = cand[best.set[j]], d = Math.abs(a[k] - b[k]); if (!d || d > Math.max(2.5, .75 * Math.sqrt(one)) || zone(a.x, a.y) !== zone(b.x, b.y)) continue; const old = { set: best.set.slice(), v: best.v }, m = (a[k] + b[k]) / 2, to = q => k === 'x' ? [m, q.y] : [q.x, m];
       if (!(move(i, ...to(a), .05) && move(j, ...to(b), .05)) || best.v.v > old.v.v + .05) Object.assign(best, old);
     }
-    if (best.v.cov >= low - 1e-9) { chosen.splice(0, chosen.length, ...best.set); cur = { ...cur, cov: best.v.cov, sec: best.v.sec }; }
+    if (best.v.cov >= low - .005) { chosen.splice(0, chosen.length, ...best.set); cur = { ...cur, cov: best.v.cov, sec: best.v.sec }; }
   }
   const all = floorCells(p, f), cells = thin(all, sizeFor(all.length, 1200)), cand = apSpots(p, f, Math.max(1, sizeFor(all.length, 350))), W = p.walls.filter(w => (w.f || 0) === f);
   const m = o.model.radios.find(r => r.band === o.band) || o.model.radios[1], freq = o.band === '2.4' ? 2437 : o.band === '5' ? 5500 : 6185, H = E.hang(p, { f, h: o.h || 2.7 });
   const sig = c => { const r = { ap: { x: c.x, y: c.y, f, h: H }, band: o.band, tx: o.eirp - m.gain, gain: m.gain, freq }, v = new Float32Array(cells.length); cells.forEach((q, i) => { v[i] = E.seen(p, r, q.x, q.y, f); }); return v; }, S = cand.map(sig);
-  const n = cells.length, goal = (o.goal || 99.9) / 100, chosen = [];
-  const value = set => { let a = 0, b = 0, soft = 0; for (let i = 0; i < n; i++) { let x = -999, y = -999; for (const c of set) { const v = S[c][i]; if (v > x) { y = x; x = v; } else if (v > y) y = v; } if (x >= o.target) a++; if (y >= -75) b++; soft += Math.max(-95, Math.min(x, o.target + 6)); } return { cov: a / n, sec: b / n, v: a / n + (o.second ? Math.min(b / n, 0.9) * 0.5 : 0) + soft / n / 2000 + set.reduce((t, c) => t + Math.min(cand[c].d ?? 0, 2.5), 0) / set.length * .003 }; };
-  const enough = v => v.cov >= goal && (!o.second || v.sec >= 0.85); let cur = { cov: 0, sec: 0, v: -9 };
-  while (chosen.length < (o.max || 60) && (!enough(cur) || chosen.length < (o.min || 1))) {
+  const n = cells.length, goal = o.keep?.length ? .975 : (o.goal || 99.9) / 100, need2 = o.keep?.length ? .78 : .85, chosen = [];
+  // AP's die blijven hangen, tellen mee: per vakje hun sterkste en op een na sterkste signaal
+  const keep = o.keep || [], X0 = new Float32Array(n).fill(-999), Y0 = new Float32Array(n).fill(-999), old = E.radiosOf({ ...p, aps: keep }).filter(r => r.band === o.band);
+  for (const a of keep) { const R = old.filter(r => r.ap === a); if (R.length) cells.forEach((q, i) => { const v = Math.max(...R.map(r => E.seen(p, r, q.x, q.y, f))); if (v > X0[i]) { Y0[i] = X0[i]; X0[i] = v; } else if (v > Y0[i]) Y0[i] = v; }); }
+  const value = set => { let a = 0, b = 0, soft = 0; for (let i = 0; i < n; i++) { let x = X0[i], y = Y0[i]; for (const c of set) { const v = S[c][i]; if (v > x) { y = x; x = v; } else if (v > y) y = v; } if (x >= o.target) a++; if (y >= -75) b++; soft += Math.max(-95, Math.min(x, o.target + 6)); } return { cov: a / n, sec: b / n, v: a / n + (o.second ? Math.min(b / n, 0.9) * 0.5 : 0) + soft / n / 2000 + set.reduce((t, c) => t + Math.min(cand[c].d ?? 0, 2.5), 0) / (set.length || 1) * .003 }; };
+  const enough = v => v.cov >= goal && (!o.second || v.sec >= need2); let cur = keep.length ? value([]) : { cov: 0, sec: 0, v: -9 }; const min = Math.max(0, (o.min || 1) - keep.length);
+  while (chosen.length < (o.max || 60) && (!enough(cur) || chosen.length < min)) {
     let bi = -1, bv = null; for (let c = 0; c < cand.length; c++) if (!chosen.includes(c)) { const v = value([...chosen, c]); if (!bv || v.v > bv.v) { bv = v; bi = c; } }
-    if (bi < 0 || (chosen.length >= (o.min || 1) && bv.cov - cur.cov < .003 && !(o.second && cur.sec < .85 && bv.sec - cur.sec > .01))) break; chosen.push(bi); cur = bv;
+    if (bi < 0 || (chosen.length >= min && bv.cov - cur.cov < .003 && !(o.second && cur.sec < .85 && bv.sec - cur.sec > .01))) break; chosen.push(bi); cur = bv;
     if (chosen.length > 1) for (let i = 0; i < chosen.length; i++) { // eerder geplaatste AP's bijschuiven
       const rest = chosen.filter((_, k) => k !== i), here = cand[chosen[i]]; for (let c = 0; c < cand.length; c++) if (!chosen.includes(c) && Math.hypot(cand[c].x - here.x, cand[c].y - here.y) < 8) { const v = value([...rest, c]); if (v.v > cur.v + 1e-4) { chosen[i] = c; cur = v; } }
     }
   }
-  for (let i = chosen.length - 1; i >= 0 && chosen.length > (o.min || 1); i--) { const rest = chosen.filter((_, k) => k !== i), v = value(rest); if (enough(v)) { chosen.splice(i, 1); cur = v; } }
+  for (let i = chosen.length - 1; i >= 0 && chosen.length > min; i--) { const rest = chosen.filter((_, k) => k !== i), v = value(rest); if (enough(v)) { chosen.splice(i, 1); cur = v; } }
   for (let i = 0; i < chosen.length; i++) { const q = { ...cand[chosen[i]], ...centre(W, cand[chosen[i]]) }; q.d = gapTo(W, q.x, q.y); const c = cand.push(q) - 1; S.push(sig(q)); const v = value(chosen.map((k, j) => j === i ? c : k)); if (v.cov >= cur.cov && (!o.second || v.sec >= Math.min(.85, cur.sec))) { chosen[i] = c; cur = v; } }
-  spreadOut();
+  if (chosen.length) spreadOut();
   return { spots: chosen.map(c => ({ x: Math.round(cand[c].x * 100) / 100, y: Math.round(cand[c].y * 100) / 100 })), cov: cur.cov * 100, sec: cur.sec * 100, ok: enough(cur) };
 }
 /** Deuren. doorSpot zoekt waar een deur van breedte W past bij punt q (reach = hoe dichtbij je moet klikken, in m):

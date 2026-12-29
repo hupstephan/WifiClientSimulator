@@ -23,7 +23,7 @@ In versie 0.29 zijn bereik, muren, roaming en WMM naast gepubliceerde bronnen ge
 - De schommeling is een traag variërende ruis, standaard 2 dB (**aanname**).
 - Demping per materiaal (2,4 / 5 / 6 GHz), ongeveer het midden van de bronnen, aan te passen per materiaal en per muur: buitenmuur 14/21/26, gips 3/4/5, steen 8/12/15, beton 15/26/30, gewoon glas 3/5/6, HR-glas met coating 23/27/30, deur 3/4/6 dB. De bronnen lopen flink uiteen: voor een enkele bakstenen muur op 5 GHz van 5 dB (berekend uit ITU-R P.2040 [13]) tot 15 dB (Huawei, 12 cm [11]). Gemeten op 6,75 GHz [12]: gipswand 2, helder glas 4, houten deur 6, betonblokken 13, HR-glas 30 tot 34 dB. Reken op 5 dB of meer verschil met een echte muur en meet het na.
 - Een open deur dempt niet. Een deur gaat open als iemand erdoorheen loopt. De heatmap rekent dezelfde open deuren mee. Naast de rechte lijn door de opening telt ook het signaal dat om de rand van de opening buigt (scherpe rand, ITU-R P.526), als dat sterker is dan dwars door de muur.
-- Automatisch plaatsen zoekt eerst hoeveel AP's nodig zijn en verdeelt ze daarna. Daarbij mag de dekking op de gevraagde waarde tot 97% zakken, plekken onder −75 dBm worden daarbij zwaar afgestraft.
+- Automatisch plaatsen zoekt eerst hoeveel AP's nodig zijn en verdeelt ze daarna. Daarbij mag de dekking op de gevraagde waarde tot ongeveer 98% zakken, plekken onder −75 dBm worden daarbij zwaar afgestraft.
 
 ## Verdiepingen
 

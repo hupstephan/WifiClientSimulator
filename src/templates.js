@@ -54,7 +54,7 @@ function office() {
   const ch = [36, 52, 100, 116, 132, 60, 124, 44, 108, 36];
   [[9, 5], [30, 5], [51, 5], [9, 19], [49.5, 18.5]].forEach(([x, y], i) => p.aps.push(ap(i, 'w6e', x, y, ch[i])));
   [[7, 5], [21, 6], [41, 5], [54, 7], [11.8, 13], [46, 16.5]].forEach(([x, y], i) => p.aps.push(ap(5 + i, 'w6e', x, y, [124, 44, 108, 36, 60, 100][i], { f: 1 })));
-  [[34.5, 21.5, 0, 44], [39, 17.5, 0, 108], [34.5, 21.5, 1, 52], [39, 17.5, 1, 132]].forEach(([x, y, f, c5], i) => p.aps.push(ap(11 + i, 'w6e', x, y, c5, { f }))); // serverruimte en trappenhuis: door beton komt van buiten bijna niets binnen
+  [[31, 21, 0, 44], [39, 17.5, 0, 108], [31, 21, 1, 52], [39, 17.5, 1, 132]].forEach(([x, y, f, c5], i) => p.aps.push(ap(11 + i, 'w6e', x, y, c5, { f }))); // serverruimte en trappenhuis: door beton komt van buiten bijna niets binnen
   const c = crowd(), desks = (xs, ys, f, acts) => { let i = 0; for (const y of ys) for (const x of xs) c.add('laptop', x, y, acts[i++ % acts.length], 'still', f); };
   desks([4, 8, 13], [3.5, 8], 0, ['mail', 'web', 'teams']); desks([19, 22], [4, 7], 0, ['teams']); desks([47, 51, 56], [3.5, 8], 0, ['web', 'teams', 'mail']); c.add('phone', 27, 4, 'voip'); c.add('phone', 33, 4, 'web'); c.add('phone', 6, 19, 'web', 'free'); c.add('tablet', 12, 21, 'stream'); c.add('laptop', 53, 20, 'teams');
   desks([4, 10, 16, 21], [3.5, 8], 1, ['mail', 'web', 'teams']); desks([27, 30, 33], [5], 1, ['teams']); desks([39, 45, 51, 56], [3.5, 8], 1, ['web', 'mail', 'teams']); c.add('laptop', 3.5, 19, 'teams', 'still', 1); c.add('laptop', 14, 19, 'teams', 'still', 1); c.add('phone', 44, 19, 'voip', 'free', 1);

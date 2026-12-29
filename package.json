@@ -1,6 +1,6 @@
 {
   "name": "wificlientsimulator",
-  "version": "0.34.0",
+  "version": "0.36.0",
   "description": "Wi-Fi simulator in the browser: floor plans, access points, walking clients and roaming",
   "license": "MIT",
   "private": true,
