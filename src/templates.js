@@ -23,14 +23,15 @@ const base = (name, w, h, floors, net) => ({ v: 3, name, w, h, floors: floors.ma
 const area = (name, x1, y1, x2, y2, f = 0) => ({ id: 'g' + f, name, kind: 'in', f, auto: false, pts: [{ x: x1, y: y1 }, { x: x2, y: y1 }, { x: x2, y: y2 }, { x: x1, y: y2 }] });
 const label = (t, x, y, f = 0) => ({ t, x, y, f });
 
+/* AP's hangen in het midden van hun ruimte; hangen er twee in één ruimte, dan op een kwart en driekwart van de lengte. */
 function home() {
   const p = base('Home', 14, 11, ['Ground floor'], { sec: 'sae', ft: false, k: false, v: false, wan: 10, line: 500, ext24: 30, ext5: 10, slab: 'beton' });
   p.walls = [
     ...H('buiten', 1, 1, 13, win([2.5, 6.5], [9.5, 12])), ...V('buiten', 13, 1, 10, [5.75]), ...H('buiten', 10, 1, 13, win([10, 12])), ...V('buiten', 1, 1, 10, win([2, 4], [7, 9])),
     ...H('steen', 5.5, 1, 13, [2.5, 6, 10]), ...V('steen', 8, 1, 5.5), ...V('steen', 5, 5.5, 10, [5.8]), ...H('gips', 7.1, 5, 13, [5.25, 7.3, 10]), ...V('gips', 6.6, 7.1, 10), ...V('gips', 9, 7.1, 10)
   ];
-  p.labels = [label('Living room', 4.5, 3.6), label('Bedroom 1', 10.5, 3.6), label('Kitchen', 3, 8), label('Hall', 9.2, 6.3), label('Toilet', 5.8, 9), label('Bathroom', 7.8, 9), label('Bedroom 2', 11, 8.8)];
-  p.aps = [ap(0, 'w6', 8.8, 6.1, 36, { on24: true, name: 'Router', h: 1.8 })];
+  p.labels = [label('Living room', 4.5, 3.6), label('Bedroom 1', 10.5, 3.6), label('Kitchen', 3, 8), label('Hall', 11.6, 6.3), label('Toilet', 5.8, 9), label('Bathroom', 7.8, 9), label('Bedroom 2', 11, 8.8)];
+  p.aps = [ap(0, 'w6', 9, 6.3, 36, { on24: true, name: 'Router', h: 1.8 })];
   const c = crowd(); c.add('laptop', 3, 3, 'teams'); c.add('tablet', 6.5, 2.2, 'stream'); c.add('phone', 3, 7, 'web', 'free'); c.add('laptop', 11.5, 2.5, 'mail'); c.add('phone', 11.8, 8.6, 'stream');
   p.users = c.L; p.areas = [area('Home', 1, 1, 13, 10)]; return p;
 }
@@ -47,17 +48,17 @@ function office() {
     ...H('gips', 14.5, 1, 22, [4, 13, 19]), ...H('gips', 14.5, 41, 59, [43.5, 52]),
     ...H('gips', 11.5, 1, 24, [5, 18], 1), ...H('glas', 11.5, 24, 36, [26, 33], 1), ...H('gips', 11.5, 36, 59, [41, 54], 1), ...V('glas', 24, 1, 11.5, [], 1), ...V('glas', 36, 1, 11.5, [], 1),
     ...H('glas', 14.5, 1, 17, [3, 8, 13.5], 1), ...H('gips', 14.5, 17, 22, [19], 1), ...V('gips', 6, 14.5, 25, [], 1), ...V('gips', 11, 14.5, 25, [], 1), ...H('glas', 14.5, 41, 47, [43.5], 1), ...H('gips', 14.5, 47, 59, [52], 1));
-  p.stairs = [{ id: 's1', kind: 'trap', x: 39, y: 20, lo: 0, hi: 1 }, { id: 's2', kind: 'lift', x: 30, y: 16.3, lo: 0, hi: 1 }];
+  p.stairs = [{ id: 's1', kind: 'trap', x: 39, y: 22.8, lo: 0, hi: 1 }, { id: 's2', kind: 'lift', x: 30, y: 16.3, lo: 0, hi: 1 }];
   for (const f of [0, 1]) p.labels.push(label('Corridor', 14.5, 13.3, f), label('Toilets', 25, 20.5, f));
   p.labels.push(label('Open office A', 9, 9.5), label('Meeting 1', 20.5, 9.5), label('Reception', 30, 9.5), label('Meeting 2', 39.5, 9.5), label('Open office B', 51, 9.5), label('Canteen', 9, 23.3), label('Kitchen', 19.5, 23.3), label('Server room', 33, 23.3), label('Storage', 44, 23.3), label('Office', 53, 23.3),
     label('Open office C', 12, 9.5, 1), label('Boardroom', 30, 9.5, 1), label('Open office D', 47, 9.5, 1), label('Focus 1', 3.5, 23.3, 1), label('Focus 2', 8.5, 23.3, 1), label('Focus 3', 14, 23.3, 1), label('Pantry', 19.5, 23.3, 1), label('Print room', 33, 23.3, 1), label('Meeting 3', 44, 23.3, 1), label('Office', 53, 23.3, 1));
   const ch = [36, 52, 100, 116, 132, 60, 124, 44, 108, 36];
-  [[9, 5], [30, 5], [51, 5], [9, 19], [49.5, 18.5]].forEach(([x, y], i) => p.aps.push(ap(i, 'w6e', x, y, ch[i])));
-  [[7, 5], [21, 6], [41, 5], [54, 7], [11.8, 13], [46, 16.5]].forEach(([x, y], i) => p.aps.push(ap(5 + i, 'w6e', x, y, [124, 44, 108, 36, 60, 100][i], { f: 1 })));
-  [[31, 21, 0, 44], [39, 17.5, 0, 108], [31, 21, 1, 52], [39, 17.5, 1, 132]].forEach(([x, y, f, c5], i) => p.aps.push(ap(11 + i, 'w6e', x, y, c5, { f }))); // serverruimte en trappenhuis: door beton komt van buiten bijna niets binnen
+  [[9, 6.25], [30, 6.25], [51, 6.25], [9, 19.75], [53, 19.75]].forEach(([x, y], i) => p.aps.push(ap(i, 'w6e', x, y, ch[i])));
+  [[6.75, 6.25], [18.25, 6.25], [41.75, 6.25], [53.25, 6.25], [8.5, 19.75], [44, 19.75]].forEach(([x, y], i) => p.aps.push(ap(5 + i, 'w6e', x, y, [124, 44, 108, 36, 60, 100][i], { f: 1 })));
+  [[34, 19.75, 0, 44], [39, 19.75, 0, 108], [34, 19.75, 1, 52], [39, 19.75, 1, 132]].forEach(([x, y, f, c5], i) => p.aps.push(ap(11 + i, 'w6e', x, y, c5, { f }))); // serverruimte en trappenhuis: door beton komt van buiten bijna niets binnen
   const c = crowd(), desks = (xs, ys, f, acts) => { let i = 0; for (const y of ys) for (const x of xs) c.add('laptop', x, y, acts[i++ % acts.length], 'still', f); };
-  desks([4, 8, 13], [3.5, 8], 0, ['mail', 'web', 'teams']); desks([19, 22], [4, 7], 0, ['teams']); desks([47, 51, 56], [3.5, 8], 0, ['web', 'teams', 'mail']); c.add('phone', 27, 4, 'voip'); c.add('phone', 33, 4, 'web'); c.add('phone', 6, 19, 'web', 'free'); c.add('tablet', 12, 21, 'stream'); c.add('laptop', 53, 20, 'teams');
-  desks([4, 10, 16, 21], [3.5, 8], 1, ['mail', 'web', 'teams']); desks([27, 30, 33], [5], 1, ['teams']); desks([39, 45, 51, 56], [3.5, 8], 1, ['web', 'mail', 'teams']); c.add('laptop', 3.5, 19, 'teams', 'still', 1); c.add('laptop', 14, 19, 'teams', 'still', 1); c.add('phone', 44, 19, 'voip', 'free', 1);
+  desks([4, 6.8, 13], [3.5, 8], 0, ['mail', 'web', 'teams']); desks([19, 22], [4, 7], 0, ['teams']); desks([46, 48.8, 56], [3.5, 8], 0, ['web', 'teams', 'mail']); c.add('phone', 27, 4, 'voip'); c.add('phone', 33, 4, 'web'); c.add('phone', 6, 19, 'web', 'free'); c.add('tablet', 12, 21, 'stream'); c.add('laptop', 55, 21.5, 'teams');
+  desks([4, 10, 16, 21], [3.5, 8], 1, ['mail', 'web', 'teams']); desks([27, 30, 33], [5], 1, ['teams']); desks([39, 45, 51, 56], [3.5, 8], 1, ['web', 'mail', 'teams']); c.add('laptop', 3.5, 19, 'teams', 'still', 1); c.add('laptop', 14, 19, 'teams', 'still', 1); c.add('phone', 42.5, 18, 'voip', 'free', 1);
   c.add('phone', 3, 13, 'voip', 'route', 0, { route: [{ x: 38, y: 13, f: 0 }, { x: 40, y: 13, f: 1 }, { x: 57, y: 13, f: 1 }, { x: 5, y: 13, f: 1 }, { x: 3, y: 13, f: 0 }] }); c.add('sticky', 56, 13, 'voip', 'route', 0, { route: [{ x: 3, y: 13, f: 0 }, { x: 56, y: 13, f: 0 }] });
   p.users = c.L; p.areas = [area('Ground floor', 1, 1, 59, 25), area('First floor', 1, 1, 59, 25, 1)]; return p;
 }
@@ -72,11 +73,11 @@ function school() {
     ...V('steen', 10, 15, 27), ...V('steen', 19, 15, 27), ...V('gips', 23, 15, 27), ...V('beton', 27, 15, 27), ...V('beton', 45, 15, 27), ...V('steen', 54, 15, 27)
   ];
   p.labels = [label('Classroom 1', 5.5, 9.6), label('Classroom 2', 14.5, 9.6), label('Classroom 3', 23.5, 9.6), label('Main hall', 36, 9.6), label('Classroom 4', 48.7, 9.6), label('Classroom 5', 58.2, 9.6), label('Corridor', 36, 13.3), label('Staff room', 5.5, 25.4), label('Computer room', 14.5, 25.4), label('Toilets', 21, 25.4), label('Toilets', 25, 25.4), label('Gym', 36, 25.4), label('Library', 49.5, 25.4), label('Classroom 6', 58.5, 25.4)];
-  [[7, 2.6, 36], [16, 2.6, 100], [25, 2.6, 52], [36, 5.5, 116], [50.5, 2.6, 44], [60, 2.6, 108], [9, 20.5, 124], [17.5, 13, 132], [36, 21, 60], [49.5, 20.5, 100], [61, 17, 36]].forEach(([x, y, ch], i) => p.aps.push(ap(i, 'w6e', x, y, ch, i === 8 ? { h: 5 } : {})));
-  const c = crowd(), room = (x, y) => { c.add('laptop', x + 1.5, y + 1.3, 'teams', 'still', 0, { single: true }); for (const dy of [3, 5, 7]) for (const dx of [2, 4.5, 7]) c.add('tablet', x + dx, y + dy, (dx + dy) % 2 ? 'web' : 'stream'); };
+  [[5.5, 6, 36], [14.5, 6, 100], [23.5, 6, 52], [36, 6, 116], [48.75, 6, 44], [58.25, 6, 108], [5.5, 21, 124], [14.5, 21, 132], [36, 21, 60], [49.5, 21, 100], [58.5, 21, 36]].forEach(([x, y, ch], i) => p.aps.push(ap(i, 'w6e', x, y, ch, i === 8 ? { h: 5 } : {})));
+  const c = crowd(), room = (x, y) => { c.add('laptop', x + 1.5, y + 1.3, 'teams', 'still', 0, { single: true }); for (const dy of [3, 5, 7]) for (const dx of [2, dy > 3 ? 3 : 4.5, 7]) c.add('tablet', x + dx, y + dy, (dx + dy) % 2 ? 'web' : 'stream'); };
   room(1, 1); room(10, 1); room(19, 1); room(44.2, 1); room(53.7, 1); room(54, 15.6);
-  for (const y of [18, 21, 24]) for (const x of [12, 15, 17.5]) c.add('laptop', x, y, 'web', 'still', 0, { single: true });
-  c.add('laptop', 3, 18, 'mail'); c.add('laptop', 6, 22, 'mail'); c.add('phone', 34, 5, 'web', 'free'); c.add('phone', 40, 6, 'web', 'free'); c.add('phone', 33, 20, 'bg', 'free'); c.add('tablet', 48, 19, 'web'); c.add('tablet', 51, 23, 'web');
+  for (const y of [18, 21, 24]) for (const x of [12, y > 18 ? 16.4 : 15, 17.5]) c.add('laptop', x, y, 'web', 'still', 0, { single: true });
+  c.add('laptop', 3, 18, 'mail'); c.add('laptop', 7.5, 23.5, 'mail'); c.add('phone', 34, 5, 'web', 'free'); c.add('phone', 40, 6, 'web', 'free'); c.add('phone', 33, 20, 'bg', 'free'); c.add('tablet', 48, 19, 'web'); c.add('tablet', 52, 23.8, 'web');
   c.add('phone', 3, 13, 'voip', 'route', 0, { route: [{ x: 61, y: 13 }, { x: 3, y: 13 }] });
   p.users = c.L; p.areas = [area('School', 1, 1, 63, 27)]; return p;
 }

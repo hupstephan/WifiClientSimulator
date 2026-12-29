@@ -169,7 +169,7 @@ test('Wi-Fi 4 tot en met 7: topsnelheden volgens de standaard en grenzen per gen
 test('802.11r werkt alleen tussen AP\'s die het allebei kunnen', () => {
   const go = off => { const p = S.office(); p.net.ft = true; for (const i of off) p.aps[i].feat = { ...E.FEATURES, r11: false }; return E.run(p, 300, 7).users.flatMap(u => u.st.roams).filter(r => E.DEVICES[S.office().users.find(u => u.id === r.who).device].ft); };
   const all = go([]), none = go([0, 1, 2]), one = go([1]); assert.ok(all.length && all.every(r => r.ft)); assert.ok(none.length && none.every(r => !r.ft)); assert.ok(one.length && one.every(r => r.ft === !/a2\//.test(r.from + '|' + r.to)));
-  const p = S.office(); p.net.ft = true; p.aps[1].feat = { ...E.FEATURES, r11: false }; assert.ok(E.audit(p).some(w => /802\.11r is on, but AP-2 does not support it/.test(w[0])));
+  const p = S.office(); p.net.ft = true; p.aps[1].feat = { ...E.FEATURES, r11: false }; assert.ok(E.audit(p).some(w => /802\.11r is not on for all APs. Off on: AP-2/.test(w[0])));
 });
 
 test('niemand loopt buiten het gebied, ook niet op een vaste route of over een inham', () => {
@@ -301,4 +301,124 @@ test('scheve scan: de hoek wordt gevonden, een rechte of lege tekening blijft zo
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = (x - w / 2) * c + (y - h / 2) * s, Y = -(x - w / 2) * s + (y - h / 2) * c, on = Math.abs(X) < 380 && Math.abs(Y) < 230 && (Math.abs(X) > 372 || Math.abs(Y) > 222 || Math.abs(X - 60) < 3 || Math.abs(Y + 40) < 3); if (on) d.fill(0, (y * w + x) * 4, (y * w + x) * 4 + 3); } return d; };
   for (const a of [.4, 1.5, -2.5, 5]) assert.ok(Math.abs(D.tilt(draw(a), w, h) - a) < .15, `${a} graden`);
   assert.equal(D.tilt(draw(0), w, h), 0); assert.equal(D.tilt(new Uint8ClampedArray(w * h * 4).fill(255), w, h), 0);
+});
+
+/* ---------- land, 6 GHz vinden, beveiliging en radar ---------- */
+const six = (over = {}, net = {}, dev = {}) => { // één AP met 6 GHz en één stilzittende laptop vlakbij
+  const { ch = 5, only = false, ...feat } = over, p = { ...S.office(), walls: [], areas: [], profs: [], users: [{ id: 'a', name: 'A', device: 'laptop', wifi: '6e', x: 8, y: 6, f: 0, activity: 'web', move: 'still', route: [], ...dev }] }, r = (band, c, w, on) => ({ band, slot: band, on, ch: c, width: w, tx: 14, gain: 4, nss: 2 });
+  p.net = { ...p.net, sec: 'sae', fading: 0, k: false, ...net }; p.aps = [{ id: 'x', name: 'X', x: 6, y: 6, h: 2.7, f: 0, gen: 6, e: true, feat: { ...E.FEATURES, k11: false, ...feat }, radios: [r('2.4', 1, 20, false), r('5', 36, 40, !only), r('6', ch, 80, true)] }]; return p; };
+const bandAt = (p, s = 8) => E.run(p, s, 3).users[0].radio?.band || null;
+test('landen: Nederland heeft 24 kanalen op 6 GHz, de VS 59 en China geen', () => {
+  const n = cc => E.legal({ net: { cc } }, '6').length; assert.equal(n('NL'), 24); assert.equal(n('US'), 59); assert.equal(n('CN'), 0); assert.equal(E.legal({ net: { cc: 'NL' } }, '6').filter(c => E.PSC.includes(c)).join(), '5,21,37,53,69,85');
+  const p = cc => ({ net: { cc } }); assert.equal(E.permit(p('NL'), '6', 1, 320).ok, true); assert.equal(E.permit(p('NL'), '6', 65, 320).ok, false); assert.equal(E.permit(p('US'), '5', 149, 80).ok, true); assert.equal(E.permit(p('NL'), '5', 149, 80).max, 14);
+  assert.equal(E.legal(p('US'), '2.4').at(-1), 11); assert.equal(E.permit(p('NL'), '5', 36, 160).dfs, true); assert.equal(E.cacOf(p('NL'), 120, 20), 600); assert.equal(E.cacOf(p('NL'), 100, 20), 60); assert.equal(E.cacOf(p('NL'), 36, 80), 0); assert.equal(E.permit(p('US'), '6', 5, 80).max, 24);
+  for (const cc in E.CC) assert.ok(E.rules(cc)['2.4'].size >= 11, cc);
+});
+test('ander land kiezen past profielen en kanalen aan, en terug ook', () => {
+  const p = S.office(); p.profs = L.starters(); const q = p.profs.find(v => v.id === 'p6e'); p.aps.forEach(a => L.applyProfile(a, q, true)); L.rechannel(p, new Set(p.aps.map(a => a.id)));
+  L.setCountry(p, 'US'); assert.equal(q.ch['6'].length, 15); assert.ok(q.ch['5'].includes(149)); L.setCountry(p, 'CN'); assert.ok(E.audit(p).some(w => /not allowed in CN/.test(w[0]))); assert.ok(E.radiosOf(p).filter(r => r.band === '5').every(r => E.permit(p, '5', r.ch, r.width).ok));
+  L.setCountry(p, 'NL'); assert.equal(q.ch['6'].join(), '5,21,37,53,69,85'); assert.ok(!q.ch['5'].includes(149)); assert.ok(E.radiosOf(p).every(r => E.permit(p, r.band, r.ch, r.width).ok));
+});
+test('6 GHz op een niet-PSC-kanaal: alleen te vinden met RNR op 5 GHz of met 802.11k', () => {
+  assert.equal(bandAt(six({ ch: 1, only: true })), null); // het geval uit de praktijk: laptop verbindt niet
+  assert.equal(bandAt(six({ ch: 5, only: true })), '6'); // ander kanaal, meteen goed
+  assert.equal(bandAt(six({ ch: 1 })), '6'); assert.equal(bandAt(six({ ch: 1, rnr: false })), '5');
+  const p = six({ ch: 1, only: true }); assert.equal(E.why6(E.run(p, 3, 3), E.run(p, 3, 3).users[0]).k, 'find'); assert.ok(E.audit(p).some(w => /do not find it/.test(w[0])));
+  assert.equal(bandAt(six({ ch: 5, only: true }, {}, { device: 'mac' })), null); assert.equal(bandAt(six({ ch: 1 }, {}, { device: 'mac' })), '6'); // Apple zoekt niet zelf op 6 GHz
+});
+test('roamen van 6 naar 6 GHz op een niet-PSC-kanaal kan rechtstreeks met 802.11k', () => {
+  const go = k11 => { const p = six({ ch: 5, only: true, k11 }, { k: k11 }, { move: 'route', route: [{ x: 38, y: 6, f: 0 }] }); p.w = 60; p.floors[0].w = 60; const b = JSON.parse(JSON.stringify(p.aps[0])); Object.assign(b, { id: 'y', name: 'Y', x: 40 }); b.radios[2].ch = 33; p.aps.push(b); p.aps.forEach(a => { a.radios[2].tx = 2; }); return E.run(p, 40, 3); };
+  const a = go(true), b = go(false); assert.equal(a.users[0].radio?.ap.id, 'y'); assert.equal(a.users[0].radio.band, '6'); assert.notEqual(b.users[0].radio?.ap.id, 'y');
+});
+test('beveiliging: 6 GHz vraagt WPA3 of Enhanced Open, PMF en H2E', () => {
+  for (const [net, want] of [[{ sec: 'psk' }, '5'], [{ sec: 'open' }, '5'], [{ sec: 'owe' }, '6'], [{ sec: 'trans' }, '6'], [{ sec: 'dot1x', pmf: 'off' }, '5'], [{ sec: 'dot1x', pmf: 'opt' }, '6'], [{ sec: 'sae', h2e: 'hnp' }, '5']]) assert.equal(bandAt(six({}, net)), want, JSON.stringify(net));
+  const old = { device: 'legacy', wifi: '5' }; assert.equal(bandAt(six({}, { sec: 'sae' }, old)), null); assert.equal(bandAt(six({}, { sec: 'trans' }, old)), '5'); assert.equal(bandAt(six({}, { sec: 'dot1x', pmf: 'req' }, old)), null);
+  const ms = (sec, ft) => E.roamSteps({ sec, radius: 30 }, ft).reduce((a, b) => a + b[1], 0); assert.ok(ms('open') < ms('owe') && ms('owe') < ms('sae')); assert.equal(ms('owe', true), ms('owe', false));
+});
+test('beacons: Multiple BSSID en een langer beacon-interval kosten minder zendtijd, UPR meer dan FILS', () => {
+  const b = o => { const p = six({ ssid: 6, ...o }); return E.beaconAir(E.radiosOf(p).find(r => r.band === '6')); };
+  assert.ok(b({ mbssid: true }) < b({ mbssid: false }) / 3); assert.ok(b({ bi: 300 }) < b({ bi: 100 })); assert.ok(b({ only: true, inband: 'upr' }) > b({ only: true, inband: 'fils' })); assert.equal(b({ inband: 'upr' }), b({ inband: 'off' }));
+});
+test('radar: het AP verlaat het kanaal; met aankondiging gaan clients mee, zonder vallen ze weg', () => {
+  const go = (csa, prof) => { const p = six({ csa }, { sec: 'psk' }); p.aps[0].radios[1].ch = 100; if (prof) { p.profs = [{ ...L.profileFor('6e', 'q', 'Q') }]; p.profs[0].ch['5'] = [100, 104, 108, 112]; p.aps[0].pf = 'q'; } const s = new E.Sim(p, 3); for (let i = 0; i < 50; i++) s.step(.1); const r = s.radios.find(q => q.band === '5'); s.radar(r); s.step(.1); return { s, r }; };
+  const a = go(true); assert.ok(a.r.ch < 52 && !a.r.quiet); assert.equal(a.s.users[0].state, 'on'); const b = go(false); assert.equal(b.s.users[0].state, 'off'); assert.equal(b.s.users[0].st.drops, 1);
+  const c = go(true, true); assert.equal(c.r.ch, 108); assert.ok(c.r.quiet); for (let i = 0; i < 620; i++) c.s.step(.1); assert.ok(!c.r.quiet); assert.equal(c.s.users[0].radio?.band, '5'); // 60 s luisteren, daarna weer in de lucht
+  c.s.refresh(); assert.equal(c.s.radios.find(q => q.band === '5').ch, 108); assert.equal(c.s.events.filter(e => e.type === 'radar').length, 1);
+});
+
+/* ---------- Wi-Fi 7 ---------- */
+/** Als six(), maar met Wi-Fi 7, n laptops die alles downloaden, en 5 GHz op w5 en 6 GHz op w6 MHz. */
+const seven = ({ n = 5, w5 = 40, w6 = 40, act = 'file', busy = 0, dev = {}, net = {}, ...feat } = {}) => { const p = six(feat, { sec: 'sae', line: 1e4, ext5: busy, ...net }); Object.assign(p.aps[0], { gen: 7, e: false }); p.aps[0].radios[1].width = w5; p.aps[0].radios[2].width = w6;
+  p.users = Array.from({ length: n }, (_, i) => ({ ...p.users[0], id: 'u' + i, name: 'U' + i, wifi: '7', x: 4 + i, y: 8, activity: act, ...dev })); return p; };
+const mean = (p, k, t = 12) => { const s = E.run(p, t, 3); return s.users.reduce((a, u) => a + (u.m[k] || 0), 0) / s.users.length; };
+test('MLO met eMLSR: veel winst bij smalle, drukke kanalen, weinig bij een breed rustig 6 GHz-kanaal (WBA-praktijktest)', () => {
+  const gain = o => mean(seven(o), 'phy') / mean(seven({ ...o, dev: { mlo: 'off' } }), 'phy') - 1, a = gain({ w6: 40 }), b = gain({ w6: 160 }), c = gain({ w6: 40, busy: 40 });
+  assert.ok(a > .1 && b < a && b > -.02, `${a} ${b}`); assert.ok(c > .1, `${c}`);
+  assert.ok(mean(seven({ dev: { mlo: 'str' } }), 'phy') > mean(seven(), 'phy')); // twee banden tegelijk is sneller dan om de beurt
+});
+test('MLO verlaagt de vertraging op een druk kanaal', () => { const v = mlo => mean(seven({ act: 'teams', busy: 70, dev: { mlo } }), 'rtt'); assert.ok(v('emlsr') < v('off') - 2, `${v('emlsr')} ${v('off')}`); });
+test('Wi-Fi 7 valt zonder WPA3, PMF of GCMP-256 terug op Wi-Fi 6, en zonder MLO werkt de rest gewoon', () => {
+  const at = o => { const s = E.run(seven({ n: 1, w6: 160, ...o }), 4, 3); return [s.users[0].m.gen, E.why7(s, s.users[0]).k]; };
+  assert.deepEqual(at({}), [7, 'emlsr']); assert.deepEqual(at({ net: { sec: 'trans' } }), [6, 'sec']); assert.deepEqual(at({ net: { gcmp: false } }), [6, 'sec']); assert.deepEqual(at({ mlo: false }), [7, 'off']); assert.deepEqual(at({ dev: { mlo: 'off' } }), [7, 'dev']); assert.equal(at({ dev: { mlo: 'str' } })[1], 'str');
+  assert.ok(E.audit(seven({ net: { gcmp: false } })).some(w => /fall back to Wi-Fi 6/.test(w[0])));
+});
+test('4096-QAM en kanaalbreedte van de client bepalen de topsnelheid', () => {
+  const v = o => { const p = seven({ n: 1, w6: 320, act: 'idle', ...o }); p.aps[0].radios[1].on = false; p.aps[0].x = 4; p.aps[0].y = 7; return E.run(p, 3, 3).users[0].m.dl; };
+  assert.equal(v().mcs, 13); assert.equal(v({ dev: { qam: false } }).mcs, 11); assert.equal(v({ qam: false }).mcs, 11); near(v().rate / v({ dev: { mw: 160 } }).rate, 2, .2);
+});
+test('puncturing: een smal AP in een breed kanaal kost een kwart van de breedte in plaats van wachten', () => {
+  const go = punct => { const p = seven({ n: 1, w5: 80, punct }), b = JSON.parse(JSON.stringify(p.aps[0])); Object.assign(b, { id: 'y', name: 'Y', x: 12, gen: 6, e: false }); b.radios[1].ch = 48; b.radios[1].width = 20; b.radios[2].on = false; p.aps.push(b); const s = new E.Sim(p, 3); return s.radios.find(r => r.ap.id === 'x' && r.band === '5'); };
+  assert.equal(go(true).cut, .25); assert.equal(go(true).hear.length, 0); assert.equal(go(false).cut, 0); assert.equal(go(false).hear.length, 1);
+});
+test('MLO vangt een radio die voor radar stilvalt op zonder roam', () => {
+  const p = seven({ n: 1, w5: 80, w6: 40 }); p.aps[0].radios[1].ch = 100; p.profs = [{ ...L.profileFor('7', 'q', 'Q') }]; p.profs[0].ch['5'] = [100, 104, 108, 112, 132, 136, 140]; p.aps[0].pf = 'q'; const s = new E.Sim(p, 3); for (let i = 0; i < 40; i++) s.step(.1); const r = s.radios.find(q => q.band === '5'); if (s.users[0].radio !== r) { s.users[0].radio = r; } s.radar(r); for (let i = 0; i < 30; i++) s.step(.1);
+  assert.ok(r.quiet); assert.equal(s.users[0].radio.band, '6'); assert.equal(s.users[0].st.drops + s.users[0].st.roams.length, 0);
+});
+test('uitgesloten deel: rood is verboden terrein, zwart telt niet mee maar mag je doorheen', () => {
+  const box = (a, b, c, d) => [{ x: a, y: b }, { x: c, y: b }, { x: c, y: d }, { x: a, y: d }], go = kind => { const p = S.office(); p.walls = []; p.areas = [{ id: 'i', f: 0, kind: 'in', pts: box(1, 1, 41, 23), req: E.AREA_REQ() }, { id: 'x', f: 0, kind, pts: box(15, 1, 25, 23) }]; p.users = [{ ...p.users[0], x: 5, y: 12, move: 'free', route: [] }]; const s = new E.Sim(p, 5); let inside = 0; for (let i = 0; i < 6000; i++) { s.step(.1); if (E.inPoly(p.areas[1].pts, s.users[0].x, s.users[0].y)) inside++; } return { p, s, inside, t: s.users[0].st.time }; };
+  const no = go('uit'), yes = go('skip'); assert.equal(no.inside, 0); assert.ok(yes.inside > 100); near(yes.t, 600 - yes.inside / 10, 2); assert.ok(!E.inArea(yes.p, 0, 20, 12) && E.inArea(yes.p, 0, 20, 12, true)); assert.ok(Math.abs(E.inside(yes.p, 0).length - E.inside(no.p, 0).length) < 5);
+});
+
+/* ---------- AP's midden in de ruimte ---------- */
+const TT = require('../src/templates.js');
+/** Elk AP hangt bijna even ver van links als van rechts, en van boven als van onder, binnen zijn deel van de ruimte. */
+const central = (p, f, spots) => { const R = L.roomsOf(p, f), M = new Map(); for (const q of spots) { const r = R.at(q.x, q.y); M.set(r, [...(M.get(r) || []), q]); }
+  for (const [r, A] of M) { const want = R.layout(r, A.length); for (const q of A) assert.ok(Math.min(...want.map(w => Math.hypot(w.x - q.x, w.y - q.y))) < .1, `${q.x},${q.y}`); } };
+
+test('automatisch plaatsen hangt elk AP in het midden van zijn deel van de ruimte', () => {
+  for (const k of ['home', 'office', 'school']) { const p = TT[k](); for (let f = 0; f < p.floors.length; f++) for (const second of [false, true]) { const r = L.autoPlace(p, f, { target: -67, band: '5', eirp: 18, model: S.models.w6e, second }); assert.ok(r.ok && r.cov > 99.5, k); central(p, f, r.spots); } }
+});
+
+test('templates: geen AP bij een muur, en goede dekking', () => {
+  for (const k of ['office', 'school']) { const p = TT[k](); for (let f = 0; f < p.floors.length; f++) { const W = p.walls.filter(w => (w.f || 0) === f); for (const a of p.aps.filter(a => (a.f || 0) === f)) { const g = L.gapTo(W, a.x, a.y), r = L.roomsOf(p, f).at(a.x, a.y); assert.ok(g >= 1.9 && g >= Math.min(4, r.wide * .75), `${k} ${a.name} ${g} ${r.wide}`); } assert.ok(L.coverage(p, f, '5').voip > 99.5); } }
+});
+
+test('bestaande AP\'s in het midden hangen: één midden, twee op een kwart en driekwart, en daarna verandert er niets meer', () => {
+  const w = (x1, y1, x2, y2) => ({ type: 'gips', f: 0, x1, y1, x2, y2 }), p = { ...S.office(), w: 22, h: 12, areas: [], stairs: [], users: [], walls: [w(1, 1, 21, 1), w(21, 1, 21, 11), w(21, 11, 1, 11), w(1, 11, 1, 1)] }, A = p.aps[0];
+  p.aps = [{ ...A, x: 2, y: 2 }]; assert.equal(L.tidy(p, 0), 1); assert.ok(Math.hypot(p.aps[0].x - 11, p.aps[0].y - 6) < .3);
+  p.aps = [{ ...A, x: 2, y: 2 }, { ...A, id: 'b', x: 20, y: 10 }]; assert.equal(L.tidy(p, 0), 2); assert.ok(Math.hypot(p.aps[0].x - 6, p.aps[0].y - 6) < .3); assert.ok(Math.hypot(p.aps[1].x - 16, p.aps[1].y - 6) < .3); assert.equal(L.tidy(p, 0), 0);
+});
+
+/* ---------- pcap van één client ---------- */
+const PC = require('../src/pcap.js');
+const record = (net, feat = {}, dev = 'laptop', secs = 60, own) => { const p = TT.office(); Object.assign(p.net, net); for (const a of p.aps) a.feat = { ...E.FEATURES, ...a.feat, ...feat }; const u = p.users.find(q => q.move === 'route'); u.device = dev; own?.(p); const s = new E.Sim(p, 3), c = s.tap = new PC.Capture(s, u.id, 1.8e12); for (let i = 0; i < 20; i++) s.step(.1); c.again(s); for (let i = 0; i < secs * 10; i++) s.step(.1); c.stop(); return { c, s }; };
+
+test('pcap: zonder 802.11r staat bij elke roam een volledige 4-way handshake, met 802.11r geen', () => {
+  const a = record({ sec: 'dot1x', ft: false, k: false }, { r11: false, k11: false }).c, b = record({ sec: 'dot1x', ft: true, k: true }).c, R = c => c.ev.filter(e => e.kind === 'roam');
+  assert.ok(R(a).length && R(b).length); for (const e of R(a)) { const F = PC.filter(a, { ev: e.n }).filter(f => !f.miss); assert.equal(F.filter(f => f.k === 'key').length, 4); assert.equal(F.filter(f => f.k === 'eap').length, 19); assert.ok(!e.ft); }
+  for (const e of R(b)) { const F = PC.filter(b, { ev: e.n }).filter(f => !f.miss); assert.equal(F.filter(f => f.k === 'key' || f.k === 'eap').length, 0); assert.equal(F.filter(f => f.k === 'fta').length, 2); assert.equal(F.filter(f => f.k === 'nres').length, e.steer ? 0 : 1); }
+});
+test('pcap: tijden kloppen met de simulatie en staan op volgorde', () => {
+  const { c } = record({ sec: 'sae', ft: false }, { r11: false }); assert.ok(c.L.every((f, i) => !i || f.t >= c.L[i - 1].t));
+  for (const e of c.ev.filter(q => q.kind === 'roam')) { assert.ok(Math.abs(e.parts.reduce((a, b) => a + b.ms, 0) + e.wait - e.ms) < 1e-6); const F = PC.filter(c, { ev: e.n }).filter(f => f.part); assert.ok(F.at(-1).t - F[0].t <= e.ms / 1000 + 1e-6 && F.at(-1).t - F[0].t > e.ms / 1000 - .02); assert.deepEqual([...new Set(F.map(f => f.k))], ['sae', 'rreq', 'rres', 'key']); }
+});
+test('pcap: RNR staat in de 5 GHz-beacon als het aan is, en zonder RNR zoekt de client zelf op 6 GHz', () => {
+  const on = record({ sec: 'sae' }, { rnr: true, k11: false }).c, off = record({ sec: 'sae' }, { rnr: false, k11: false }).c, has = c => c.L.some(f => f.r >= 0 && c.snaps[f.r].c.band === '5' && PC.build(c, f).b.join().includes('201,17,0,13,')), scan = c => c.ev.find(e => e.kind === 'assoc').scan;
+  assert.ok(has(on)); assert.ok(!has(off)); assert.ok(scan(on).six.length); assert.equal(scan(on).psc, 0); assert.equal(scan(off).six.length, 0); assert.ok(scan(off).psc > 0);
+});
+test('pcap: opnemen verandert niets aan de simulatie', () => {
+  const go = rec => { const p = TT.office(), s = new E.Sim(p, 5); if (rec) s.tap = new PC.Capture(s, p.users.find(u => u.move === 'route').id); for (let i = 0; i < 600; i++) s.step(.1); return JSON.stringify([s.summary(), s.users.map(u => [u.x, u.radio?.id, u.m.rssi])]); }; assert.equal(go(true), go(false));
+});
+test('pcap: het bestand is geldig, voor elke beveiliging en Wi-Fi 7', () => {
+  for (const [sec, dev, gen] of [['open', 'phone'], ['owe', 'laptop'], ['psk', 'legacy'], ['trans', 'laptop'], ['sae', 'w7', 7], ['dot1x', 'mac']]) { const { c } = record({ sec, ft: true }, {}, dev, 40, p => { if (gen) p.aps.forEach(a => { a.gen = gen; }); }), b = PC.toPcap(c), d = new DataView(b.buffer); assert.equal(d.getUint32(0, true), 0xa1b2c3d4); assert.equal(d.getUint32(20, true), 127); let o = 24, n = 0, last = 0; while (o < b.length) { const t = d.getUint32(o, true) + d.getUint32(o + 4, true) / 1e6, len = d.getUint32(o + 8, true); assert.ok(t >= last - 1e-6 && len <= d.getUint32(o + 12, true)); assert.equal(d.getUint16(o + 18, true), 24); last = t; o += 16 + len; n++; } assert.equal(o, b.length); assert.equal(n, c.L.length); assert.ok(b.every(v => v >= 0)); }
 });

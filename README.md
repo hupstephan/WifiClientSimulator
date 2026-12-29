@@ -18,8 +18,11 @@ Most Wi-Fi planning tools show you coverage. WifiClientSimulator also shows what
 - **Start with a template**: a home, a two-floor office building or a school, with walls, doors, access points and clients
 - **Load your own floor plan** (PNG, JPG or PDF), with several floors; tilted scans are straightened and the walls are recognized for you
 - **Place access points** yourself or automatically, with profiles for Wi-Fi 4, 5, 6, 6E and 7
+- **Choose your country**: channels, power and DFS rules for 181 country codes, from the Linux wireless-regdb
+- **See what each setting does**: PSC and non-PSC channels, RNR, FILS, WPA3, PMF, 802.11r/k/v, DFS radar, and for Wi-Fi 7 MLO, puncturing and 4096-QAM. Every setting explains what happens when it is on and off
 - **Add clients** such as laptops, tablets and smartphones that walk around or stay put
 - **Watch roaming live**, with or without 802.11r, k and v
+- **Record a pcap of one client**: watch beacons, probes, RNR, association, 802.1X, the 4-way handshake and 802.11r live, filter with one click, read the analysis of every roam and open the file in Wireshark
 - **View heat maps** for signal, SNR, data rate, throughput, channel use, airtime and channel overlap
 - **Go back in time** to see who had a bad moment, where and why
 - **Get advice**, test a change and compare the results
@@ -61,6 +64,7 @@ npm test
 | File | Contents |
 |---|---|
 | `src/engine.js` | Radio model, roaming, traffic and walking. No DOM, also usable in Node. |
+| `src/pcap.js`, `src/pcapui.js` | Capture of one client as real 802.11 frames, and its window |
 | `src/plan.js` | Coverage, AP profiles, channel plan and automatic placement |
 | `src/advice.js` | Observations and testable suggestions |
 | `src/detect.js` | Recognizes walls, glass and doors in an image |
@@ -80,7 +84,7 @@ Code comments, tests and the files in `docs/` are still in Dutch.
 - Antenna patterns instead of a single gain figure
 - Recognize slanted walls
 - Library with verified datasheet values
-- OKC, PMK caching, MLO and DFS events
+- Restricted TWT, SCS, AFC (standard power on 6 GHz) and MLO over three bands at once
 
 ## Contributing
 

@@ -12,7 +12,7 @@ const models = {
   dual: { name: 'Generic dual 5 GHz, 2x 4x4', gen: 6, radios: [R('2.4', 1, 20, 8, 4, 2, false), R('5', 36, 40, 15, 5, 4), R('6', 1, 80, 17, 5, 4, false), R('5', 100, 40, 15, 5, 4, true, '5b')] },
   w7:  { name: 'Generic Wi-Fi 7, 4x4',  gen: 7, radios: [R('2.4', 1, 20, 8, 4, 2, false), R('5', 36, 40, 15, 5, 4), R('6', 1, 160, 17, 5, 4), X()] }
 };
-const net = { sec: 'dot1x', radius: 30, ft: false, k: false, v: false, wmm: true, n: 3, mv: 2, pmk: false, fading: 2, wan: 12, line: 300, ext24: 25, ext5: 3, H: 3.5, slab: 'beton', tau: 50, cut: 75 };
+const net = { cc: 'NL', pmf: 'opt', h2e: 'both', okc: false, gcmp: true, radar: 'off', sec: 'dot1x', radius: 30, ft: false, k: false, v: false, wmm: true, n: 3, mv: 2, pmk: false, fading: 2, wan: 12, line: 300, ext24: 25, ext5: 3, H: 3.5, slab: 'beton', tau: 50, cut: 75 };
 const W = (type, x1, y1, x2, y2) => ({ type, x1, y1, x2, y2 });
 // Wand met deuren: rij(type, y, van, tot, [deurposities])
 const rij = (type, y, a, b, doors) => { const o = []; let x = a; for (const d of doors) { o.push(W(type, x, y, d, y), W('deur', d, y, d + 1, y)); x = d + 1; } o.push(W(type, x, y, b, y)); return o; };
