@@ -295,3 +295,10 @@ test('automatisch plaatsen: AP\'s liggen verspreid en midden in de ruimte', () =
   const p = S.office(), r = L.autoPlace(p, 0, { target: -67, band: '5', eirp: 18, model: S.models.w6e, second: true }), q = r.spots;
   assert.ok(r.cov >= 97); for (let i = 0; i < q.length; i++) { assert.ok(L.gapTo(p.walls, q[i].x, q[i].y) >= 1); for (let j = 0; j < i; j++) assert.ok(Math.hypot(q[i].x - q[j].x, q[i].y - q[j].y) > 5); }
 });
+
+test('scheve scan: de hoek wordt gevonden, een rechte of lege tekening blijft zoals hij is', () => {
+  const w = 900, h = 600, draw = deg => { const d = new Uint8ClampedArray(w * h * 4).fill(255), r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = (x - w / 2) * c + (y - h / 2) * s, Y = -(x - w / 2) * s + (y - h / 2) * c, on = Math.abs(X) < 380 && Math.abs(Y) < 230 && (Math.abs(X) > 372 || Math.abs(Y) > 222 || Math.abs(X - 60) < 3 || Math.abs(Y + 40) < 3); if (on) d.fill(0, (y * w + x) * 4, (y * w + x) * 4 + 3); } return d; };
+  for (const a of [.4, 1.5, -2.5, 5]) assert.ok(Math.abs(D.tilt(draw(a), w, h) - a) < .15, `${a} graden`);
+  assert.equal(D.tilt(draw(0), w, h), 0); assert.equal(D.tilt(new Uint8ClampedArray(w * h * 4).fill(255), w, h), 0);
+});

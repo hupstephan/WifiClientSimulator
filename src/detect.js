@@ -134,7 +134,7 @@ function lines1(lum, blue, w, h, s, o) {
   for (const q of solid) { const u = side(q, -1), v = side(q, 1); if (Math.max(u, v) > .5 && Math.min(u, v) < .5) q.g.out += q.a1 - q.a0; }
   const walls = []; const O = o.x || 0, OY = o.y || 0, r2 = v => Math.round(v * 100) / 100;
   for (const q of S) {
-    const u = side(q, -1), v = side(q, 1); if (closed && q.k !== 'deur' && u > .8 && v > .8) continue; // maatlijn of tekening buiten het gebouw
+    const u = side(q, -1), v = side(q, 1); if (closed && !(q.k === 'deur' && q.arc) && u > .8 && v > .8) continue; // maatlijn of tekening buiten het gebouw
     if ((q.a1 - q.a0) * s < .12) continue; const outer = Math.max(u, v) > .5 && Math.min(u, v) < .5, T = (q.g?.t ?? q.t) * s, share = q.g ? q.g.out / q.g.L : 0, front = q.g ? share > .7 || outer && share > .15 : outer, glass = q.st ? q.st.glas > q.st.L / 2 : q.k === 'glas';
     const type = q.k === 'deur' ? 'deur' : glass ? (outer ? 'hr' : 'glas') : front ? 'buiten' : T >= .33 ? 'beton' : T >= .17 ? 'steen' : 'gips';
     const p = q.d ? [q.b, q.a0, q.b, q.a1] : [q.a0, q.b, q.a1, q.b]; walls.push({ type, auto: true, st: glass ? q.st?.id : q.g?.id ?? q.st?.id, x1: r2(p[0] * s + O), y1: r2(p[1] * s + OY), x2: r2(p[2] * s + O), y2: r2(p[3] * s + OY) });
@@ -145,6 +145,19 @@ function lines1(lum, blue, w, h, s, o) {
   const ends = walls.filter(w => w.type !== 'deur').flatMap(w => [[w, w.x1, w.y1], [w, w.x2, w.y2]]), hitW = (w, x, y) => { const a = w.x2 - w.x1, b = w.y2 - w.y1, t = Math.max(0, Math.min(1, ((x - w.x1) * a + (y - w.y1) * b) / (a * a + b * b || 1))); return Math.hypot(x - w.x1 - t * a, y - w.y1 - t * b) < .2; };
   const loose = ends.filter(([w, x, y]) => !walls.some(q => q !== w && hitW(q, x, y))).length, len = walls.reduce((a, w) => a + (w.type === 'deur' ? 0 : Math.hypot(w.x2 - w.x1, w.y2 - w.y1)), 0);
   return { walls, doors: sure, closed, loose, len, styles: real.length };
+}
+/** Hoeveel graden staat een scan scheef? 0 als hij recht staat of als het niet duidelijk is.
+    Randen van lijnen worden langs elke hoek opgeteld; bij de juiste hoek vallen de muren samen in enkele hoge pieken. */
+function tilt(img, w, h) {
+  const k = Math.max(1, Math.round(Math.max(w, h) / 1000)), W = Math.floor(w / k), H = Math.floor(h / k), L = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let t = 0; for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) { const q = ((y * k + j) * w + x * k + i) * 4; t += img[q] * .3 + img[q + 1] * .59 + img[q + 2] * .11; } L[y * W + x] = t / k / k; }
+  const hor = [], ver = [], m = Math.ceil(Math.max(W, H) * .01) + 1; // de rand van het blad telt niet mee
+  for (let y = m; y < H - m; y++) for (let x = m; x < W - m; x++) { const i = y * W + x, gx = Math.abs(L[i + 1] - L[i - 1]), gy = Math.abs(L[i + W] - L[i - W]); if (gy > 50 && gy > 2 * gx) hor.push(x - W / 2, y - H / 2); else if (gx > 50 && gx > 2 * gy) ver.push(x - W / 2, y - H / 2); }
+  if (hor.length + ver.length < 600) return 0;
+  const R = Math.ceil(Math.hypot(W, H) / 2) + 2, score = g => { const c = Math.cos(g * Math.PI / 180), s = Math.sin(g * Math.PI / 180), A = new Float64Array(2 * R), B = new Float64Array(2 * R); let t = 0; for (let i = 0; i < hor.length; i += 2) A[Math.round(hor[i + 1] * c - hor[i] * s) + R]++; for (let i = 0; i < ver.length; i += 2) B[Math.round(ver[i] * c + ver[i + 1] * s) + R]++; for (let i = 0; i < 2 * R; i++) t += A[i] * A[i] + B[i] * B[i]; return t; };
+  const all = []; let g = 0, best = score(0); const zero = best; for (let q = -6; q <= 6.01; q += .1) { const v = score(q); all.push(v); if (v > best) { best = v; g = q; } }
+  for (let q = g - .1, e = g + .101; q <= e; q += .02) { const v = score(q); if (v > best) { best = v; g = q; } }
+  const mid = all.sort((a, b) => a - b)[all.length >> 1]; return Math.abs(g) < .12 || Math.abs(g) > 5.9 || best < zero * 1.1 || best < mid * 1.6 ? 0 : Math.round(g * 100) / 100;
 }
 /** Gebied herkennen: alles wat vanaf de rand van de tekening niet bereikbaar is.
     v = gevoeligheid 1..10: hoger telt lichtere lijnen mee en sluit grotere openingen in de gevel. walls: al getekende muren in meters. */
@@ -182,6 +195,6 @@ function area1(img, w, h, s, o) {
   }
   return polys;
 }
-const api = { detect, area };
+const api = { tilt, detect, area };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RoamDetect = api;
 })(typeof self !== 'undefined' ? self : this);

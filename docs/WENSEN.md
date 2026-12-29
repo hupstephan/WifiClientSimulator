@@ -121,6 +121,8 @@ Alles wat de gebruiker heeft gevraagd, in eigen woorden samengevat. Een aparte c
 35zl. Klik je op een AP, dan zie je de cijfers groot en ruim: rechts een vak per radio, en in de uitgevouwen tijdlijn hoge rijen met grote letters. De legenda maakt daar tijdelijk plaats voor.
 35zm. De grijsgrens van Signal strength staat standaard op −67 dBm (zelf te wijzigen met het schuifje).
 35zn. Controle door de tester op 28-12-2026: bestaande AP's tellen mee bij Keep existing APs, tutorial te doen op smalle schermen, meer kaart op lage schermen, het dichtstbijzijnde onderdeel wint bij klikken, zelf ingetypte namen worden niet vertaald.
+35zo. Een scheve scan of foto (tot ongeveer 6 graden) wordt bij het uploaden vanzelf rechtgezet, met een melding. Een PDF met wachtwoord krijgt een eigen melding.
+35zp. Op een telefoon of tablet zoom je de kaart met twee vingers en verschuif je hem ook zo.
 36a. Meerdere eigen AP-profielen: nieuw maken per Wi-Fi-versie (bijvoorbeeld Wi-Fi 6), kopiëren en op alle AP's toepassen. Per AP is een ander profiel te kiezen, of een eigen profiel te maken met bijvoorbeeld 8x8 of een extra radio. Zo'n AP houdt zijn profiel als je een profiel op de rest toepast.
 36b. Eigen tabblad Devices voor alles per soort apparaat: antenneverschil, wanneer het een nieuw AP zoekt en de Wi-Fi-versie. AP's, muren/gebied en netwerk hebben subtabbladen, zodat alles op een logische plek staat.
 37. De interface is Engels.

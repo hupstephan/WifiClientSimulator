@@ -16,7 +16,7 @@ Most Wi-Fi planning tools show you coverage. WifiClientSimulator also shows what
 ## What you can do
 
 - **Start with a template**: a home, a two-floor office building or a school, with walls, doors, access points and clients
-- **Load your own floor plan** (PNG, JPG or PDF), with several floors, and let the simulator recognize the walls
+- **Load your own floor plan** (PNG, JPG or PDF), with several floors; tilted scans are straightened and the walls are recognized for you
 - **Place access points** yourself or automatically, with profiles for Wi-Fi 4, 5, 6, 6E and 7
 - **Add clients** such as laptops, tablets and smartphones that walk around or stay put
 - **Watch roaming live**, with or without 802.11r, k and v
